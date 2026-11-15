@@ -390,6 +390,7 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
     if (next == null) return false
     hideUpNext()
     upMode = mode
+    io.log("Up next shown ($mode)")
     upCount = io.pref("upNextSecs").toIntOrNull()?.takeIf { it > 0 } ?: 10
     fun step() { upCancel = io.later(1000) { upCount--; if (upCount <= 0) playNext(true) else { push(); step() } } }
     step()
@@ -403,6 +404,7 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
     val n = next
     hideUpNext()
     if (n == null) return
+    io.log("next video (${if (auto) "by itself" else "asked"}), in a row: $autoChain")
     if (auto) {
       autoChain++
       if (autoChain > (io.pref("stillWatching").toIntOrNull() ?: 3)) { showStill(n); return }
@@ -451,6 +453,7 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
     if (p >= cs && !creditsHandled) {
       creditsHandled = true
       val autoplay = io.pref("autoplay") != "off"
+      io.log("credits at ${cs.toInt()}s of ${d.toInt()}s (${if (credits != null) "Emby's marker" else "last 40 s"}), now ${p.toInt()}s: next=${next != null} autoplay=$autoplay skipCredits=${io.pref("skipCredits")}")
       // Settings: skip credits straight to the next episode, only on Emby's own credits marker.
       if (next != null && credits != null && io.pref("skipCredits") == "on") playNext(true)
       else if (next != null && autoplay) showUpNext("credits")
