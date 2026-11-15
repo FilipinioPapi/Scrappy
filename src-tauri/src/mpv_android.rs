@@ -180,6 +180,11 @@ fn watch(inner: Arc<Mutex<Inner>>, base: i64, on_event: impl Fn(Event)) {
             break;
         }
         let Ok(s) = call("state", json!({})) else { continue };
+        // Nothing loaded on the TV's player: look about every 2 s instead of 4 times a second, so an
+        // idle app (or one sitting in the background) costs next to nothing.
+        if s["idle"].as_bool() == Some(true) && s["seq"].as_i64().unwrap_or(0) == seen_seq {
+            std::thread::sleep(Duration::from_millis(1750));
+        }
         let seq = s["seq"].as_i64().unwrap_or(0);
         if seq != seen_seq {
             // A new file: forget what we reported about the last one.

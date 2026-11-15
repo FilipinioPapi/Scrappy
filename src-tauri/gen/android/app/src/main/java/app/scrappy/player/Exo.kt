@@ -73,6 +73,8 @@ class Exo private constructor(private val activity: Activity) {
   private val watchdog = object : Runnable {
     override fun run() {
       try { checkStuck() } catch (e: Exception) { }
+      // Nothing loaded: stop looking until the next video (a TV sitting on another app pays nothing).
+      if (player?.currentMediaItem == null) { watching = false; return }
       main.postDelayed(this, 2000)
     }
   }
@@ -344,6 +346,7 @@ class Exo private constructor(private val activity: Activity) {
       // The sound choice may have changed in Settings since the player was built.
       player?.let { if (builtPlain != (plainSound || !passthrough)) drop(it) }
       val p = ensure()
+      if (!watching) { watching = true; main.postDelayed(watchdog, 2000) }
       val configs = ArrayList<MediaItem.SubtitleConfiguration>()
       if (subs != null) {
         for (i in 0 until subs.length()) {
@@ -494,6 +497,8 @@ class Exo private constructor(private val activity: Activity) {
       o.put("seq", loadSeq)
       o.put("ready", readySeq)
       o.put("ended", ended)
+      // Nothing loaded: whoever asks every 250 ms can ask far less often.
+      o.put("idle", player?.currentMediaItem == null)
       if (error != null) o.put("error", error)
       if (p == null) return o
       val dur = p.duration
@@ -606,6 +611,15 @@ class Exo private constructor(private val activity: Activity) {
     o.put("video", video)
     o.put("audio", audio)
     return o
+  }
+
+  /** The app went to the background with no video loaded: let go of the TV's decoders and the
+   *  player's memory now; the next video builds a new player (as "Reload video" already does). */
+  fun releaseIfIdle() {
+    val p = player ?: return
+    if (p.currentMediaItem != null) return
+    main.removeCallbacks(watchdog); watching = false
+    drop(p)
   }
 
   fun release() {
