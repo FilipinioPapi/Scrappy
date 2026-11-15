@@ -70,6 +70,8 @@ class UpdaterTest {
     val ask = io.cards.last()
     assertEquals("0.3.101", ask.optString("version")); assertEquals("0.3.100", ask.optString("current")); assertEquals("Faster start", ask.getJSONArray("notes").getString(0))
     io.waitFor("ready") { u.act("go") }
+    // The "ready" card shows just before the installer is handed the file.
+    for (i in 0 until 100) { if (io.installed != null) break; Thread.sleep(20) }
     assertEquals(apk.size.toLong(), io.installed!!.length())
     assertTrue(io.installed!!.readBytes().contentEquals(apk))
     assertTrue(io.cards.any { it.optString("step") == "get" && it.optString("gotText") == "Starting…" })

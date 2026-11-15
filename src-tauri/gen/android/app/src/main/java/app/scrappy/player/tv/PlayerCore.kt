@@ -61,7 +61,8 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
   private var next: JSONObject? = null
   private var pos = 0.0; private var posAt = 0L
   private var duration = 0.0
-  private var paused = false; private var buffering = true
+  var paused = false; private set
+  private var buffering = true
   private var speed = 1.0
   private var starting = false
   private var seq = -1; private var loadedSeq = -1; private var endedSeq = -1

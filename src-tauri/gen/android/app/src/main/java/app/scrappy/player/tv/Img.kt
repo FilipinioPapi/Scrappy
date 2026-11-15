@@ -155,6 +155,20 @@ object Img {
     return if (o.outWidth > 0) o.outWidth to o.outHeight else null
   }
 
+  /** The pictures kept on disk, in bytes (Settings > Picture cache). */
+  fun diskBytes(): Long = if (!::dir.isInitialized) 0L else (dir.listFiles() ?: emptyArray()).sumOf { it.length() }
+  /** Settings > Picture cache > Clear: every disk copy and the memory cache. */
+  fun clearDisk() { mem.evictAll(); if (::dir.isInitialized) Net.bg { dir.listFiles()?.forEach { it.delete() } } }
+  /** Settings > Cache size limit: oldest used first out until under `max` bytes. */
+  fun trimDisk(max: Long) {
+    if (!::dir.isInitialized || max <= 0) return
+    Net.bg {
+      val files = dir.listFiles() ?: return@bg
+      var total = files.sumOf { it.length() }
+      for (f in files.sortedBy { it.lastModified() }) { if (total <= max) break; total -= f.length(); f.delete() }
+    }
+  }
+
   /** Keep the disk copy under ~160 MB, oldest used first out. */
   private fun trim() {
     val files = dir.listFiles() ?: return

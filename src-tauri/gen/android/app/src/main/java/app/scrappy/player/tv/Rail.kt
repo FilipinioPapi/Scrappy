@@ -13,6 +13,10 @@ import org.json.JSONObject
 /** The side rail, drawn natively (same look as tvrail.js): icons only, opening with names when the remote is on it. */
 class Rail(private val tv: TvView) {
   class Entry(val key: String, val name: String, val icon: String, val href: String)
+  companion object {
+    /** Music and Audiobooks entries (off when the web part is off: they come back with their TV redesign). */
+    var musicBooks = true
+  }
 
   private var libs: List<JSONObject> = emptyList()
   private var entries: List<Entry> = emptyList()
@@ -75,14 +79,17 @@ class Rail(private val tv: TvView) {
     l.add(Entry("genres", "Genres", "genres", "#/genres"))
     l.add(Entry("favorites", "Favorites", "favorites", "#/favorites"))
     l.add(Entry("stats", "Stats", "stats", "#/stats"))
-    l.add(Entry("music", "Music", "music", "#/music"))
-    l.add(Entry("audiobooks", "Audiobooks", "audiobooks", "#/audiobooks"))
+    if (musicBooks) {
+      l.add(Entry("music", "Music", "music", "#/music"))
+      l.add(Entry("audiobooks", "Audiobooks", "audiobooks", "#/audiobooks"))
+    }
     l.add(Entry("settings", "Settings", "settings", "#/settings"))
     entries = l
     // With many libraries the entries get shorter so Settings always fits (same rule as the web rail).
     itemH = 1.3333f * (640f / l.size - 6f).coerceIn(34f, 52f)
     tops = FloatArray(l.size)
     var y = 133f
+    sepY = 0f
     for (i in l.indices) {
       val e = l[i]
       if (e.key == "settings") { tops[i] = Ui.H - 52f - itemH; continue }
@@ -156,7 +163,7 @@ class Rail(private val tv: TvView) {
         Ui.line(c, Ui.fit(name, label, w - 19f - 100f - 21f), 100f, cy - 19.5f, 39f, label)
       }
     }
-    c.drawRect(27f, sepY, w - 27f - 1.33f, sepY + 1.33f, sep)
+    if (sepY > 0f) c.drawRect(27f, sepY, w - 27f - 1.33f, sepY + 1.33f, sep)
     c.restore()
     return anim
   }

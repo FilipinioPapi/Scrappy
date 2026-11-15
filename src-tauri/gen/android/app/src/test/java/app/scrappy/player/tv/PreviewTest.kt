@@ -95,6 +95,15 @@ class PreviewTest {
       Regex("/Users/[^/]+/Items/p\\d(\\?|$)").containsMatchIn(p) -> JSONObject().put("Id", "p0").put("Name", "Pedro Pascal").put("Type", "Person").put("PremiereDate", "1975-04-02T00:00:00Z")
         .put("ProductionLocations", JSONArray().put("Santiago, Chile")).put("ImageTags", JSONObject().put("Primary", "x"))
         .put("Overview", "José Pedro Balmaceda Pascal is a Chilean and American actor. He is known for his roles in several television series and films, playing a wide range of characters across drama, action and science fiction, and has received many awards and nominations over a long career.").toString()
+      p.contains("Fields=MediaStreams,MediaSources") -> item(4, "Episode").put("SeriesName", "Game of Thrones").put("ParentIndexNumber", 1).put("IndexNumber", 3).put("Name", "Lord Snow")
+        .put("MediaStreams", JSONArray()
+          .put(JSONObject().put("Type", "Video").put("Index", 0))
+          .put(JSONObject().put("Type", "Subtitle").put("Index", 2).put("DisplayTitle", "English (SRT)").put("IsExternal", false))
+          .put(JSONObject().put("Type", "Subtitle").put("Index", 3).put("DisplayTitle", "English SDH").put("IsExternal", true).put("Path", "/media/tv/Game of Thrones/S01E03.en.sdh.srt"))).toString()
+      p.contains("/RemoteSearch/Subtitles/") -> JSONArray()
+        .put(JSONObject().put("Id", "os-1").put("Name", "Game.of.Thrones.S01E03.720p.BluRay.x264").put("ProviderName", "Open Subtitles").put("Format", "srt").put("DownloadCount", 15230))
+        .put(JSONObject().put("Id", "os-2").put("Name", "Game.of.Thrones.S01E03.Lord.Snow.1080p.BluRay").put("ProviderName", "Open Subtitles").put("Format", "srt").put("IsHashMatch", true).put("CommunityRating", 8.5).put("DownloadCount", 40211))
+        .put(JSONObject().put("Id", "os-3").put("Name", "GoT 1x03 HDTV").put("ProviderName", "Podnapisi").put("Format", "srt")).toString()
       p.contains("Limit=0") -> JSONObject().put("Items", JSONArray()).put("TotalRecordCount", if (p.contains("GenreIds")) 12 else 390).toString()
       p.contains("Filters=IsPlayed&SortBy=DatePlayed") && p.contains("Limit=1&") -> JSONObject().put("Items", JSONArray().put(item(4, "Episode"))).toString()
       Regex("/Users/[^/]+/Items/v\\d").containsMatchIn(p) -> JSONObject().put("Id", "v1").put("Name", "Movies").put("CollectionType", "movies").toString()
@@ -344,6 +353,45 @@ class PreviewTest {
     press(KeyEvent.KEYCODE_BACK)
     tv.route("#/item/Series50"); pump(3000); shot("item-show2")
     File(out, "pages2-calls.txt").writeText(host.calls.joinToString("\n"))
+  }
+
+  @Test fun subsEdit() {
+    start()
+    tv.route("#/home"); pump(2500)
+    val toasts = ArrayList<String>()
+    val se = SubsEdit(tv, object : SubsEdit.Io {
+      var l = "eng"
+      override fun lang() = l
+      override fun setLang(code: String) { l = code }
+      override fun toast(msg: String, error: Boolean) { toasts.add(msg) }
+      override fun changed() {}
+    })
+    se.open("it4"); pump(1500); shot("subs")
+    press(KeyEvent.KEYCODE_DPAD_UP); shot("subs-up")
+    press(KeyEvent.KEYCODE_DPAD_DOWN); press(KeyEvent.KEYCODE_DPAD_RIGHT); shot("subs-lang")
+    press(KeyEvent.KEYCODE_DPAD_LEFT); press(KeyEvent.KEYCODE_DPAD_CENTER); pump(1500); shot("subs-found")
+    org.junit.Assert.assertTrue(log.any { it.contains("/RemoteSearch/Subtitles/eng") })
+    press(KeyEvent.KEYCODE_BACK); shot("subs-closed")
+    org.junit.Assert.assertFalse(se.open)
+    org.junit.Assert.assertNull(tv.sheet)
+  }
+
+  @Test fun nativeActivityStarts() {
+    val ctx = RuntimeEnvironment.getApplication()
+    val i = android.content.Intent(ctx, app.scrappy.player.NativeActivity::class.java).putExtra("web", false)
+    val a = org.robolectric.Robolectric.buildActivity(app.scrappy.player.NativeActivity::class.java, i).setup().get()
+    org.junit.Assert.assertFalse(a.isFinishing)
+    pump(3000)
+    val root = (a.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as android.view.ViewGroup
+    root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))
+    root.layout(0, 0, 1920, 1080)
+    val bmp = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+    root.draw(Canvas(bmp))
+    File(out, "native-start.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    // The web switch back on: the hybrid app opens instead and this one closes.
+    val b = org.robolectric.Robolectric.buildActivity(app.scrappy.player.NativeActivity::class.java, android.content.Intent(ctx, app.scrappy.player.NativeActivity::class.java).putExtra("web", true)).setup().get()
+    org.junit.Assert.assertTrue(b.isFinishing)
+    org.junit.Assert.assertEquals("app.scrappy.player.MainActivity", shadowOf(b).nextStartedActivity.component?.className)
   }
 
   @Test fun who() {

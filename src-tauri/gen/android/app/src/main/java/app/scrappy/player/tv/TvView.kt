@@ -129,6 +129,9 @@ class TvView(ctx: Context, val host: Host) : View(ctx) {
   val edit = EditHome(this)
   /** The update prompt, drawn over everything. */
   val upd = UpdateCard(this)
+  /** A drawer of the app's own over the screen (Edit subtitles, when the web part is off). */
+  interface Sheet { val open: Boolean; fun draw(c: Canvas, now: Long): Boolean; fun key(e: KeyEvent): Boolean }
+  var sheet: Sheet? = null
   private var last = 0L
   /** Holding a direction or tapping fast: pictures appear at once, no fades (tv-fast on the web). */
   var fast = false; private set
@@ -269,6 +272,7 @@ class TvView(ctx: Context, val host: Host) : View(ctx) {
     if (screen != null && screen?.bare != true) anim = rail.draw(c, now, dt) || anim
     anim = who.draw(c, now) || anim
     anim = edit.draw(c, now) || anim
+    anim = (sheet?.draw(c, now) ?: false) || anim
     anim = menu.draw(c, now) || anim
     anim = upd.draw(c, now) || anim
     anim = drawExit(c, now) || anim
@@ -330,6 +334,7 @@ class TvView(ctx: Context, val host: Host) : View(ctx) {
     if (menu.open) return menu.key(e)
     if (who.open) return who.key(e)
     if (edit.open) return edit.key(e)
+    sheet?.let { if (it.open) return it.key(e) }
     val s = screen ?: return false
     val code = e.keyCode
     if (exitAt != 0L && code != KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_DOWN) { exitAt = 0L; invalidate() }

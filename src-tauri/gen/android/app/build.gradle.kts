@@ -39,6 +39,9 @@ android {
     if (nativeApp) {
         sourceSets.getByName("debug").res.srcDir("src/nativeApp/res")
         sourceSets.getByName("release").res.srcDir("src/nativeApp/res")
+        // The app row opens NativeActivity (all native, or the hybrid app while the web part is on).
+        sourceSets.getByName("debug").manifest.srcFile("src/nativeApp/AndroidManifest.xml")
+        sourceSets.getByName("release").manifest.srcFile("src/nativeApp/AndroidManifest.xml")
     }
     // One fixed key, so a new build installs over the old one (keeps you signed in).
     // The key is made and kept by the GitHub build; it is never stored in the repo.

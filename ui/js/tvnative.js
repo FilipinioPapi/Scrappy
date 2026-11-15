@@ -57,6 +57,26 @@ function sendPrefs() {
 }
 sendPrefs();
 addEventListener('scrappy:pref', sendPrefs);
+
+// Everything the page keeps on this TV (settings, sorts, home rows, per-show picks...), copied to the
+// app so the all-native app (no web part) starts with the same choices. Sent when the page starts and
+// whenever Scrappy goes out of sight, so the copy is never more than one visit old. Music and
+// audiobook caches and anything large stay behind.
+function keepAll() {
+  try {
+    if (typeof N.keep !== 'function') return;
+    const o = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.startsWith('lyrx:') || k === 'nativePlayerMoved') continue;
+      const v = localStorage.getItem(k);
+      if (v !== null && v.length < 32768) o[k] = v;
+    }
+    N.keep(JSON.stringify(o));
+  } catch {}
+}
+setTimeout(keepAll, 4000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepAll(); });
 addEventListener('hashchange', sendPrefs);
 
 // For testing on the TV (adb logcat -s ScrappyNative): which keys the page gets, and its focus.

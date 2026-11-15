@@ -319,6 +319,16 @@ class Bridge(private val act: Activity, private val web: WebView) : Host {
     }
   }
 
+  /** Everything the page keeps (tvnative.js keepAll), copied for the all-native app (NativeHost reads "scrappy_prefs"). */
+  @JavascriptInterface fun keep(json: String) {
+    val o = try { JSONObject(json) } catch (_: Throwable) { return }
+    val e = act.getSharedPreferences(NativeHost.PREFS, 0).edit()
+    for (k in o.keys()) if (!k.startsWith("__")) e.putString(k, o.optString(k))
+    // The app's own player keeps the newest picks and settings since stage 3: those win over the page's copies.
+    for ((k, v) in pstore.all) if (v is String) e.putString(k, v)
+    e.apply()
+  }
+
   /** The player's state from the page (title, tracks, menus), whenever it changes. */
   @JavascriptInterface fun pstate(json: String) {
     val o = try { JSONObject(json) } catch (_: Throwable) { return }

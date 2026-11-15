@@ -167,6 +167,20 @@ class Updater(private val io: Io) {
     }
   }
 
+  /** What's new in the latest build, for Settings: {title, lines}, or null when it can't be fetched. */
+  fun news(done: (JSONObject?) -> Unit) {
+    bg {
+      val r = try {
+        val j = latest()
+        val v = j.optString("version")
+        val lines = notes(j.opt("notes"))
+        if (lines.isEmpty()) null
+        else JSONObject().put("title", if (newer(v, io.current)) "New in $v (not installed yet)" else "New in ${v.ifEmpty { io.current }}").put("lines", JSONArray(lines))
+      } catch (_: Throwable) { null }
+      io.ui { done(r) }
+    }
+  }
+
   /** A button on the card: go (Update now), again (Try again), install, cancel, later. */
   fun act(a: String) {
     when (a) {
