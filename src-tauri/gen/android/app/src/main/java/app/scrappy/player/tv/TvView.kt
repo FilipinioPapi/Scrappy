@@ -112,6 +112,8 @@ abstract class Screen(val tv: TvView) {
   open val bare: Boolean = false
   /** Back: return true if the screen handled it (e.g. stepping out of a list), else the page goes back. */
   open fun back(): Boolean = false
+  /** The app is out of sight: let go of anything that can be made again (pictures made for drawing). */
+  open fun trim() {}
 }
 
 /** The single native view: draws the current native screen and the side rail, takes the remote's keys. */
@@ -251,6 +253,8 @@ class TvView(ctx: Context, val host: Host) : View(ctx) {
   fun leave() { screen?.hide(); screen = null; rail.open = false }
 
   fun stale() { for (s in screens.values) s.stale(); invalidate() }
+  /** Out of sight: every screen gives back what it can make again when you return. */
+  fun trim() { for (s in screens.values) try { s.trim() } catch (_: Throwable) {} }
 
   private var drawnOnce = false
   override fun onDraw(c: Canvas) {

@@ -63,6 +63,13 @@ class Genres(tv: TvView) : Screen(tv) {
     for ((i, t) in tiles.withIndex()) { val y = rowTop(i); if (y - sy.pos > 1080f || y + TH - sy.pos < 0f) t.drop() }
   }
 
+  /** Out of sight: every tile picture goes (they are made again from the saved posters when you come back). */
+  override fun trim() {
+    for (t in tiles) t.drop()
+    for (l in kept.values) for (t in l) if (t !in tiles) t.drop()
+    kept.clear()
+  }
+
   override fun show(fresh: Boolean) {
     if (loaded) return
     loaded = true

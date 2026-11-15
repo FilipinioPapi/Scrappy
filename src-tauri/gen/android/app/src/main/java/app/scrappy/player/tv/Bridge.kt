@@ -119,7 +119,12 @@ class Bridge(private val act: Activity, private val web: WebView) : Host {
       override fun onTrimMemory(level: Int) {
         Img.trim(level)
         // Out of sight (the TV went to Home or another app) with no video loaded: give the player's memory back too.
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) try { app.scrappy.player.Exo.of(act).releaseIfIdle() } catch (_: Throwable) {}
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && !core.open) {
+          try { app.scrappy.player.Exo.of(act).releaseIfIdle() } catch (_: Throwable) {}
+          view.trim()
+          // Hand the freed memory back to the TV now rather than whenever the app next runs.
+          Net.main.postDelayed({ Runtime.getRuntime().gc() }, 800)
+        }
       }
       override fun onConfigurationChanged(c: android.content.res.Configuration) {}
       @Deprecated("") override fun onLowMemory() { Img.clearMemory() }
