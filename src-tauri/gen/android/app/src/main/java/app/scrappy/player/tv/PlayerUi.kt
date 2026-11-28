@@ -85,6 +85,8 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
   private val epsA = Anim(0f)     // episodes popped up 0..1
   private val popA = Anim(0f)     // a menu open 0..1
   private val pinfoA = Anim(0f)   // paused screen 0..1
+  private val dimA = Anim(0f)     // paused: the whole picture darkens a little (Jayden: it barely showed)
+  private val dimP = Paint()
   private val upA = Anim(0f)      // Up next card 0..1
   private val stillA = Anim(0f)   // Are you still watching 0..1
   private val focusA = HashMap<String, Anim>()
@@ -98,7 +100,7 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
   private fun start() {
     mode = Mode.IDLE; focus = "play"; pop = ""; epsOpen = false; pinfo = false; pausedSince = 0L
     val now = SystemClock.uptimeMillis()
-    vis.set(0f, now, 1f); vis.v = 0f; epsA.v = 0f; epsA.to = 0f; popA.v = 0f; popA.to = 0f; pinfoA.v = 0f; pinfoA.to = 0f; upA.v = 0f; upA.to = 0f; stillA.v = 0f; stillA.to = 0f
+    vis.set(0f, now, 1f); vis.v = 0f; epsA.v = 0f; epsA.to = 0f; popA.v = 0f; popA.to = 0f; pinfoA.v = 0f; pinfoA.to = 0f; dimA.v = 0f; dimA.to = 0f; upA.v = 0f; upA.to = 0f; stillA.v = 0f; stillA.to = 0f
     seekTo = -1.0; liftedTo = -1
   }
   private fun stop() { h.removeCallbacks(seekRun); h.removeCallbacks(releaseRun); seekTo = -1.0 }
@@ -239,6 +241,7 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
       }
       Mode.POP -> {
         if (pop == "dl") { dlPress(k); kick(); return }
+        if (pop in LISTS && (k == "back" || k == "left")) { val from = pop; pop = "set"; rows = rowsFor(); popIdx = rows.indexOfFirst { it.kind == from }.coerceAtLeast(0); kick(); return }
         if (k == "back" || (k == "left" && pop == "sub" && subLevel == 1)) {
           if (pop == "sub" && subLevel == 1) { subLevel = 0; rows = rowsFor(); popIdx = rows.indexOfFirst { it.kind == "other" }.coerceAtLeast(0) }
           else if (k == "back") closeMenus()
@@ -274,6 +277,8 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
   // ---------- menus ----------
   private class Row(val label: String, val note: String = "", val value: String = "", val kind: String, val arg: String = "", val on: Boolean = false, val add: Boolean = false)
   private val SPEEDS = listOf(0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+  /** Cog rows that open a list of their choices. */
+  private val LISTS = setOf("size", "shape", "quality")
   private fun speedLabel(v: Double) = (if (v == Math.floor(v)) v.toInt().toString() else v.toString().trimEnd('0')) + "×"
 
   /** Subtitle timing (approved mock "Subtitle timing"): + = later, quarter-second steps, -10..10 s. */
@@ -316,6 +321,12 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
         if (out.isEmpty()) out.add(Row("No other sound tracks", kind = "none"))
       }
       "speed" -> { val cur = snap.optDouble("speed", 1.0); SPEEDS.forEach { out.add(Row(if (it == 1.0) "1× (normal)" else speedLabel(it), kind = "speed", arg = it.toString(), on = Math.abs(it - cur) < 0.01)) } }
+      in LISTS -> {
+        // A cog row's choices as a list (like the other menus): the one in use is ticked.
+        val list = when (pop) { "size" -> PlayerCore.SUB_SIZES; "shape" -> PlayerCore.ASPECTS; else -> PlayerCore.QUALITIES }
+        val cur = snap.optString(pop)
+        list.forEach { (v, label) -> out.add(Row(label, kind = "pick", arg = v, on = label == cur)) }
+      }
       "set" -> {
         out.add(Row("Subtitle size", value = snap.optString("size"), kind = "size"))
         out.add(Row("Picture shape", value = snap.optString("shape"), kind = "shape"))
@@ -345,7 +356,14 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
       "delay" -> { nudge(0.0); return }
       "audio" -> host.act("audio", r.arg)
       "speed" -> host.act("speed", r.arg)
-      "size", "shape", "quality" -> host.act(r.kind)
+      "size", "shape", "quality" -> { pop = r.kind; rows = rowsFor(); popIdx = rows.indexOfFirst { it.on }.coerceAtLeast(0); return }
+      "pick" -> {
+        val from = pop
+        host.act(from, "=" + r.arg)
+        // Shows the new choice straight away; the player confirms on its next report.
+        PlayerCore.run { when (from) { "size" -> SUB_SIZES; "shape" -> ASPECTS; else -> QUALITIES } }.firstOrNull { it.first == r.arg }?.let { snap.put(from, it.second) }
+        pop = "set"; rows = rowsFor(); popIdx = rows.indexOfFirst { it.kind == from }.coerceAtLeast(0); return
+      }
       "reload" -> { host.act("reload"); pop = ""; mode = Mode.IDLE; return }
       "details" -> host.act("details")
     }
@@ -559,8 +577,9 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
     epsA.set(if (mode == Mode.EPS) 1f else 0f, now, 320f)
     popA.set(if (mode == Mode.POP) 1f else 0f, now, 180f)
     pinfoA.set(if (pinfo) 1f else 0f, now, 600f)
+    dimA.set(if (paused && !carded) 1f else 0f, now, 300f)
     upA.set(if (cardKind == "up") 1f else 0f, now, 480f); stillA.set(if (cardKind == "still") 1f else 0f, now, 400f)
-    var moving = vis.step(now) or epsA.step(now) or popA.step(now) or pinfoA.step(now) or upA.step(now) or stillA.step(now)
+    var moving = vis.step(now) or epsA.step(now) or popA.step(now) or pinfoA.step(now) or dimA.step(now) or upA.step(now) or stillA.step(now)
     for ((id, a) in focusA) { a.set(if (mode == Mode.BAR && focus == id) 1f else 0f, now, 180f); moving = a.step(now) or moving }
     moving = epScroll.step(if (lastDraw == 0L) 16f else (now - lastDraw).toFloat().coerceIn(1f, 50f)) or moving
     if (mode == Mode.EPS) epScroll.set(scrollFor(epIdx))
@@ -569,6 +588,7 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
     val sc = width / Ui.W
     c.save(); c.scale(sc, sc)
 
+    if (dimA.v > 0.01f) { dimP.color = Ui.alpha(0xFF000000.toInt(), 0.4f * dimA.v); c.drawRect(0f, 0f, Ui.W, Ui.H, dimP) }
     if (pinfoA.v > 0.01f) drawPaused(c, pinfoA.v)
     val a = vis.v
     if (a > 0.01f) {
@@ -774,8 +794,8 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
 
   private fun drawPop(c: Canvas, a: Float) {
     val al = (255 * a).toInt()
-    val title = when (pop) { "sub" -> if (subLevel == 1) "Other languages" else "Subtitles"; "audio" -> "Audio"; "speed" -> "Speed"; else -> "Settings" }
-    val sub = when (pop) { "sub" -> if (subLevel == 1) "Back returns" else if (snap.optBoolean("isEp")) "for this show" else "for this film"; "audio" -> if (snap.optBoolean("isEp")) "for this show" else "for this film"; else -> "" }
+    val title = when (pop) { "sub" -> if (subLevel == 1) "Other languages" else "Subtitles"; "audio" -> "Audio"; "speed" -> "Speed"; "size" -> "Subtitle size"; "shape" -> "Picture shape"; "quality" -> "Quality"; else -> "Settings" }
+    val sub = when (pop) { "sub" -> if (subLevel == 1) "Back returns" else if (snap.optBoolean("isEp")) "for this show" else "for this film"; "audio" -> if (snap.optBoolean("isEp")) "for this show" else "for this film"; in LISTS -> "Back returns"; else -> "" }
     val win = 8
     val start = max(0, min(rows.size - win, popIdx - 3))
     val shown = rows.subList(start, min(rows.size, start + win))
@@ -796,8 +816,9 @@ class PlayerUi(ctx: Context, private val host: PlayerHost) : View(ctx) {
     var y = top + 16f
     pPopT.alpha = al; pPopS.alpha = al
     val tw = pPopT.measureText(title)
-    if (pop == "sub" && subLevel == 1) { iconLine.color = Ui.alpha(Ui.TEXT, a); iconLine.strokeWidth = 2.2f; Icons.drawPath(c, Path().apply { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }, left + 10f, y + 10f, 24f, iconLine) }
-    val tx = left + if (pop == "sub" && subLevel == 1) 38f else 28f
+    val nested = (pop == "sub" && subLevel == 1) || pop in LISTS
+    if (nested) { iconLine.color = Ui.alpha(Ui.TEXT, a); iconLine.strokeWidth = 2.2f; Icons.drawPath(c, Path().apply { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }, left + 10f, y + 10f, 24f, iconLine) }
+    val tx = left + if (nested) 38f else 28f
     Ui.line(c, title, tx, y, 44f, pPopT)
     if (sub.isNotEmpty()) Ui.line(c, sub, tx + tw + 12f, y + 4f, 44f, pPopS)
     y += 44f

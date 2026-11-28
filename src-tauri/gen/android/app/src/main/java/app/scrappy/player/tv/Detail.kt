@@ -117,7 +117,10 @@ class Detail(tv: TvView, val itemId: String) : Screen(tv) {
     load()
   }
 
-  override fun stale() { if (loaded) load(quiet = true) }
+  // After playing, Emby takes a moment to take in where you stopped: look now and again shortly after,
+  // so "Play S1:E2" / "Starts S1:E1" and the watched marks follow (they stayed stale before).
+  private val again = Runnable { if (loaded) { load(quiet = true); if (it != null) more() } }
+  override fun stale() { if (loaded) { load(quiet = true); tv.removeCallbacks(again); tv.postDelayed(again, 2500) } }
 
   private fun load(quiet: Boolean = false) {
     val my = ++gen
@@ -131,6 +134,7 @@ class Detail(tv: TvView, val itemId: String) : Screen(tv) {
       }
       if (type !in setOf("Movie", "Series", "Episode", "BoxSet")) { tv.host.reroute(); return@load }
       val key = key(o)
+      // Same item details: what to play next can still have moved on (a show's next episode).
       if (key == shownKey) return@load
       val firstTime = it == null
       shownKey = key
@@ -382,7 +386,9 @@ class Detail(tv: TvView, val itemId: String) : Screen(tv) {
       }
       if (x - 16f <= 1850f) break
     }
-    if (row == 'B') col = out.indexOfFirst { b -> b.kind == focusKind }.takeIf { i -> i >= 0 } ?: col.coerceIn(0, out.size - 1)
+    // The button you were on, or Play when it has gone (Play from start after a short play: Resume and
+    // Play from start go away, and the same place would have been the watched button).
+    if (row == 'B') col = out.indexOfFirst { b -> b.kind == focusKind }.takeIf { i -> i >= 0 } ?: if (focusKind != null) 0 else col.coerceIn(0, out.size - 1)
   }
 
   private fun streams(type: String): List<JSONObject> {

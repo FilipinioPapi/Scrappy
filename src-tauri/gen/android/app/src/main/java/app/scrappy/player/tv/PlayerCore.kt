@@ -319,6 +319,7 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
     applyAspect()
     showSpeed()?.let { eng.control("speed", JSONObject().put("value", it)) }
     picks.pickTracks(); picks.holdSubs()
+    if (pauseOnLoad) { pauseOnLoad = false; eng.control("pause", JSONObject().put("on", true)) }
     // Keep a lookout for late subtitle tracks, then stop looking (the choice stays held).
     pickCancel?.invoke()
     pickCancel = io.later(10_000) { pickCancel = null; picks.finish() }
@@ -603,6 +604,14 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
 
   // ---------- what the controls ask for ----------
 
+  /** A value from the cog menu's lists is sent with a "=" in front (the original quality's value is empty). */
+  private fun picked(v: String) = v.startsWith("=")
+  private fun pick(list: List<Pair<String, String>>, cur: String, v: String): String =
+    if (picked(v)) v.substring(1).takeIf { x -> list.any { it.first == x } } ?: cur
+    else list[(list.indexOfFirst { it.first == cur } + 1) % list.size].first
+  /** A quality change on a paused video: pause again once the new stream is loaded. */
+  private var pauseOnLoad = false
+
   fun act(a: String, v: String = "") {
     when (a) {
       "pause" -> { eng.control("toggle"); if (open && !starting) { pos = livePos(); mark(); paused = !paused } }
@@ -612,13 +621,21 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
       "audio" -> picks.chooseAudio(v)
       "cc" -> picks.toggleSubs()
       "speed" -> setSpeed(v.toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0)
-      "size" -> { val i = SUB_SIZES.indexOfFirst { it.first == subScale }; subScale = SUB_SIZES[(i + 1) % SUB_SIZES.size].first; io.save("subScale", subScale); eng.control("subScale", JSONObject().put("value", subScale.toDouble())) }
-      "shape" -> { val i = ASPECTS.indexOfFirst { it.first == aspect }; aspect = ASPECTS[(i + 1) % ASPECTS.size].first; applyAspect() }
+      // With a value: picked from the list in the cog menu. Without one: the next choice (older callers).
+      "size" -> {
+        subScale = pick(SUB_SIZES, subScale, v); io.save("subScale", subScale)
+        eng.control("subScale", JSONObject().put("value", subScale.toDouble()))
+      }
+      "shape" -> { aspect = pick(ASPECTS, aspect, v); applyAspect() }
       "quality" -> {
-        val i = QUALITIES.indexOfFirst { it.first == quality }; quality = QUALITIES[(i + 1) % QUALITIES.size].first; io.save("quality", quality)
-        // Reload the same video at the current spot with the new quality (once you stop pressing).
-        qualityCancel?.invoke()
-        qualityCancel = io.later(1500) { qualityCancel = null; item?.let { start(str(it, "Id"), startSecs = livePos(), keepItem = true) } }
+        val was = quality
+        quality = pick(QUALITIES, quality, v); io.save("quality", quality)
+        // Reload the same video at the current spot with the new quality; a paused video stays paused.
+        qualityCancel?.invoke(); qualityCancel = null
+        if (quality != was) {
+          val go = { item?.let { pauseOnLoad = paused; start(str(it, "Id"), startSecs = livePos(), keepItem = true) } }
+          if (picked(v)) go() else qualityCancel = io.later(1500) { qualityCancel = null; go() }
+        }
       }
       "reload" -> item?.let {
         // Start the same video again where it is, on a brand new player.
