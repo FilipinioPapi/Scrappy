@@ -422,7 +422,9 @@ class Detail(tv: TvView, val itemId: String) : Screen(tv) {
     if (audio.isNotEmpty() || subs.isNotEmpty()) {
       if (audio.isNotEmpty()) out.add(Pick("audio", "Audio").also { p ->
         val i = audio.indexOfFirst { s -> sameRef(s, tracks.optJSONObject("audio")) }
-        p.cur = if (i >= 0) i else maxOf(0, audio.indexOfFirst { s -> s.optBoolean("IsDefault") })
+        val aIdx = media?.optJSONArray("MediaSources")?.optJSONObject(0)?.optInt("DefaultAudioStreamIndex", -1) ?: -1
+        val ai = if (aIdx >= 0) audio.indexOfFirst { s -> s.optInt("Index", -2) == aIdx } else -1
+        p.cur = if (i >= 0) i else if (ai >= 0) ai else maxOf(0, audio.indexOfFirst { s -> s.optBoolean("IsDefault") })
         p.tracks = audio.mapIndexed { k, s ->
           val n = langName(s.optString("Language")).ifEmpty { "Unknown" }
           val ch = s.optInt("Channels")
@@ -437,7 +439,12 @@ class Detail(tv: TvView, val itemId: String) : Screen(tv) {
       out.add(Pick("subs", "Subtitles").also { p ->
         val off = tracks.optString("sub") == "off"
         var i = if (off) -1 else subs.indexOfFirst { s -> sameRef(s, tracks.optJSONObject("sub")) }
-        if (i < 0 && !off) i = subs.indexOfFirst { s -> s.optBoolean("IsDefault") || s.optBoolean("IsForced") }
+        // No pick of yours: what the player will start with, Emby's own choice for this person first
+        // (it follows their subtitle settings on the server), then the file's default (TrackPicks).
+        val src = media?.optJSONArray("MediaSources")?.optJSONObject(0)
+        val embyIdx = if (src != null && src.has("DefaultSubtitleStreamIndex")) src.optInt("DefaultSubtitleStreamIndex", -1) else null
+        if (i < 0 && !off && embyIdx != null && embyIdx >= 0) i = subs.indexOfFirst { s -> s.optInt("Index", -2) == embyIdx }
+        if (i < 0 && !off && embyIdx != -1) i = subs.indexOfFirst { s -> s.optBoolean("IsDefault") || s.optBoolean("IsForced") }
         p.cur = i + 1
         // English and Spanish first; the rest sit behind "Other languages".
         fun rank(s: JSONObject) = when (langOf(s.optString("Language"))) { "en" -> 0; "es" -> 1; else -> 9 }

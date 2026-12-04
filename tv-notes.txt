@@ -1,3 +1,5 @@
-Scrappy Native: Home and the library grids are drawn by the TV itself, for smoother scrolling
-Installs next to the regular Scrappy app, with its own dog icon
-Everything else (title pages, the player, menus, sign-in) works the same as the regular app
+Movies & TV now run entirely in Scrappy's own code, with no web part: faster and much lighter on memory
+The player's Quality, Subtitle size and Picture shape open a list of choices
+The picture darkens a little while paused
+A show's page updates right after you watch an episode
+Music and Audiobooks are off the TV until their redesign

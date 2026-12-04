@@ -128,7 +128,12 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
     val people = savedPeople()
     if (!Net.session.ok && people == null) { stack.clear(); stack.add("#/login"); show("#/login"); return }
     stack.clear(); stack.add("#/home"); show("#/home")
-    if (people != null) view.who.show(people)
+    // Closed by itself while out of sight (stopped()): come back where you were, without asking who's watching.
+    val quiet = nprefs.getLong("quiet_until", 0L) > System.currentTimeMillis()
+    nprefs.edit().remove("quiet_until").apply()
+    val back = if (quiet) nprefs.getString("quiet_screen", null) else null
+    if (people != null && !quiet) view.who.show(people)
+    if (back != null && back != "#/home" && view.isNative(back)) go(back)
     // A newer build is looked for once things have settled.
     Net.main.postDelayed({ updater.check(false) }, 6000) // the same as with the page: the update prompt shows when one is ready
   }
@@ -146,10 +151,16 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
     if (!core.open) return view.onKey(e)
     return false
   }
+  private val idlePlayer = Runnable { if (!core.open) try { app.scrappy.player.Exo.of(act).releaseIfIdle() } catch (_: Throwable) {} }
   /** The player took this Back on its press (its release must not step back again). */
   fun backOnDown() = core.open && player.open
   /** Left the app (Home button, another app): a playing video pauses, as a TV app should. */
   fun stopped() { if (core.open && !core.paused) core.act("pause") }
+  /** Scrappy is about to close itself while out of sight (NativeActivity): the next start comes back here. */
+  fun closingQuietly() {
+    nprefs.edit().putLong("quiet_until", System.currentTimeMillis() + 6L * 3600 * 1000).putString("quiet_screen", stack.lastOrNull() ?: "#/home").commit()
+  }
+  val playing get() = core.open
   fun destroy() {
     try { if (core.open) core.exit() } catch (_: Throwable) {}
     try { app.scrappy.player.Exo.current?.let { app.scrappy.player.Exo.of(act).release() } } catch (_: Throwable) {}
@@ -194,7 +205,12 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
       if (player.open != was) { if (player.open) Img.trimForPlayback(); apply() }
     }
     override fun toast(msg: String, error: Boolean) = this@NativeHost.toast(msg, error)
-    override fun closed() { view.stale(); apply() }
+    override fun closed() {
+      view.stale(); apply()
+      // The video player keeps the TV's decoders and its buffers until it is let go: let go of it
+      // once nobody has started another video for a little while (the next one builds a new one).
+      Net.main.removeCallbacks(idlePlayer); Net.main.postDelayed(idlePlayer, 20_000)
+    }
     override fun soundThrough(on: Boolean) { app.scrappy.player.PlayerLog.passthrough = on }
     override fun details(): String = app.scrappy.player.PlayerLog.text()
     override fun log(msg: String) { Log.i(TAG, "player: $msg") }

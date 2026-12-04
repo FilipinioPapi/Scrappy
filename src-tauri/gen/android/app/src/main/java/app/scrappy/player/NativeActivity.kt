@@ -8,6 +8,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import app.scrappy.player.tv.NativeHost
+import app.scrappy.player.tv.Net
 
 /**
  * Scrappy Media Center with no web part: no WebView and no Rust, only the app's own screens and player
@@ -22,6 +23,8 @@ class NativeActivity : Activity() {
     private const val PREFS = "scrappy_native"
     /** The web part still runs (MainActivity). Switched with --ez web true|false. */
     fun webOn(a: Activity) = a.getSharedPreferences(PREFS, 0).getBoolean("web_part", true)
+    /** How long out of sight before Scrappy closes itself. */
+    private const val CLOSE_AFTER = 3L * 60 * 1000
   }
 
   private var host: NativeHost? = null
@@ -77,8 +80,12 @@ class NativeActivity : Activity() {
         backArmed = false; backUpAt = event.eventTime
       }
     }
+    // Asked before the key goes in: a Back that closes the player has closed it by the time key() returns.
+    val playerHad = h.backOnDown()
     if (h.key(event)) {
-      if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && h.backOnDown()) { backArmed = false; backUpAt = event.eventTime }
+      // The player acts on the press itself; its release must not go back a screen as well
+      // (it landed on the grid instead of the film page).
+      if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && playerHad) { backArmed = false; backUpAt = event.eventTime }
       return true
     }
     // Back that nothing on screen used: step back a screen, or leave the app from Home.
@@ -91,6 +98,14 @@ class NativeActivity : Activity() {
     host?.trim(level)
   }
 
-  override fun onStop() { super.onStop(); host?.stopped() }
+  // Out of sight for a few minutes with no video: close completely, so Scrappy takes nothing from the
+  // TV while you use other apps (Jayden). Opening it again comes back to the same screen without
+  // asking who's watching (NativeHost.start). A paused video keeps it open.
+  private val closeQuietly = Runnable { host?.let { h -> if (!h.playing) { h.closingQuietly(); finishAndRemoveTask(); Net.main.postDelayed({ Runtime.getRuntime().exit(0) }, 500) } } }
+  override fun onStart() { super.onStart(); Net.main.removeCallbacks(closeQuietly) }
+  override fun onStop() {
+    super.onStop(); host?.stopped()
+    if (host != null && !isChangingConfigurations) { Net.main.removeCallbacks(closeQuietly); Net.main.postDelayed(closeQuietly, CLOSE_AFTER) }
+  }
   override fun onDestroy() { host?.destroy(); host = null; super.onDestroy() }
 }
