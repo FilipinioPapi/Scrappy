@@ -7,6 +7,12 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 53 · Dec 4
+**General**
+- Simpler taskbar preview for music: just Favourite, Previous, Play/Pause and Next. Shuffle, Repeat and Open Now playing are gone (they're still in the app's player). Audiobook buttons are unchanged
+
+<sub>includes: Taskbar preview</sub>
+
 ### Preview 52 · Nov 17, 8:17 AM
 **General**
 - New: a fuller taskbar preview (hover Scrappy's taskbar icon). Music gets Favourite, Shuffle, Previous, Play/Pause, Next, Repeat and Open Now playing, and books get chapter skips and the back/forward jumps
