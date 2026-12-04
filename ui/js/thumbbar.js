@@ -1,13 +1,13 @@
 // Windows taskbar preview (hover Scrappy's taskbar icon), as Jayden picked:
-// - Music: Favourite · Shuffle · Previous · Play/Pause · Next · Repeat · Open Now playing.
+// - Music: Favourite · Previous · Play/Pause · Next (Shuffle, Repeat and Open Now playing
+//   removed Dec 4: too many buttons).
 // - Books: Previous chapter · Back · Play/Pause · Forward · Next chapter (jump lengths from Settings).
 // - Nothing playing: Previous and Next grey, Play stays white and picks up the last song or book.
 // - The cover as the preview picture, a progress bar on the taskbar icon (green playing,
 //   yellow paused) and the song or book on the top line (the window title).
 // Icons are drawn here so they match the app; a click comes back as a "thumb" event.
-import { onMusic, music, mode, togglePlay, next, prev, current, toggleShuffle, cycleRepeat, setFavorite, cover } from './mplayer.js';
+import { onMusic, music, mode, togglePlay, next, prev, current, setFavorite, cover } from './mplayer.js';
 import { onBook, book, prevChapter, nextChapter, skipBack, skipFwd, skipLens, chapterAt, absCover } from './bplayer.js';
-import { openNow } from './nowplaying.js';
 import { onPref } from './prefs.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -21,16 +21,9 @@ const FILL = {
 };
 const STROKE = {
   heart: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
-  shuffle: 'M3 7h3c4.5 0 6.5 10 11 10h3M3 17h3c1.7 0 3-1.4 4.2-3.3M13.8 10.3C15 8.4 16.3 7 18 7h2M18 4l3 3-3 3M18 14l3 3-3 3',
-  shuffleOn: 'M3 6h3c4.5 0 6.5 9 11 9h3M3 15h3c1.7 0 3-1.3 4.2-3M13.8 9C15 7.3 16.3 6 18 6h2M18 3l3 3-3 3M18 12l3 3-3 3',
-  repeat: 'M4 11V9a2 2 0 0 1 2-2h13M16 4l3 3-3 3M20 13v2a2 2 0 0 1-2 2H5M8 20l-3-3 3-3',
-  repeatAll: 'M4 10V8a2 2 0 0 1 2-2h13M16 3l3 3-3 3M20 12v2a2 2 0 0 1-2 2H5M8 19l-3-3 3-3',
-  open: 'M14 4h6v6M20 4l-8 8M18 14v5H5V6h5',
   back: 'M12 5a8 8 0 1 1-6.9 4M14.5 2.5L12 5l2.5 2.5',
   fwd: 'M12 5a8 8 0 1 0 6.9 4M9.5 2.5L12 5 9.5 7.5',
 };
-// Shuffle and Repeat "on" get a dot underneath (Windows only shows white icons, no colour).
-const DOT = { shuffleOn: 1, repeatAll: 1, repeatOne: 1 };
 
 function draw(size, name, alpha) {
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -39,11 +32,8 @@ function draw(size, name, alpha) {
   g.globalAlpha = alpha;
   g.fillStyle = g.strokeStyle = '#fff';
   g.lineWidth = size <= 20 ? 2.3 : 2; g.lineCap = 'round'; g.lineJoin = 'round';
-  const base = name === 'repeatOne' ? 'repeatAll' : name;
-  if (FILL[base]) g.fill(new Path2D(FILL[base]));
-  if (STROKE[base]) g.stroke(new Path2D(STROKE[base]));
-  if (DOT[name]) { g.beginPath(); g.arc(12, 22, 1.5, 0, 7); g.fill(); }
-  if (name === 'repeatOne') { g.font = '700 7px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('1', 12, 14.6); }
+  if (FILL[name]) g.fill(new Path2D(FILL[name]));
+  if (STROKE[name]) g.stroke(new Path2D(STROKE[name]));
   if (name === 'back' || name === 'fwd') {
     const { b, f } = skipLens();
     g.font = '700 7.5px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -54,7 +44,7 @@ function draw(size, name, alpha) {
   let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000));
   return btoa(s);
 }
-const NAMES = ['prev', 'next', 'play', 'pause', 'heart', 'heartOn', 'shuffle', 'shuffleOn', 'repeat', 'repeatAll', 'repeatOne', 'open', 'back', 'fwd'];
+const NAMES = ['prev', 'next', 'play', 'pause', 'heart', 'heartOn', 'back', 'fwd'];
 async function sendIcons(only) {
   try {
     const size = await invoke('thumb_icon_size');
@@ -102,12 +92,9 @@ function compute() {
     const fav = !!song.starred;
     buttons = [
       B('fav', fav ? 'heartOn' : 'heart', fav ? 'Remove from favourites' : 'Add to favourites'),
-      B('shuffle', music.shuffle ? 'shuffleOn' : 'shuffle', music.shuffle ? 'Shuffle on' : 'Shuffle off'),
       B('prev', 'prev', 'Previous'),
       playing ? B('toggle', 'pause', 'Pause') : B('toggle', 'play', 'Play'),
       B('next', 'next', 'Next'),
-      B('repeat', { off: 'repeat', all: 'repeatAll', one: 'repeatOne' }[music.repeat] || 'repeat', { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' }[music.repeat] || 'Repeat off'),
-      B('open', 'open', 'Open Now playing'),
     ];
     title = [song.title, song.artist].filter(Boolean).join(' · ');
     const dur = music.dur || song.duration || 0;
@@ -178,9 +165,6 @@ const ACT = {
   prevch: () => prevChapter(),
   back: () => skipBack(),
   fwd: () => skipFwd(),
-  shuffle: () => toggleShuffle(),
-  repeat: () => cycleRepeat(),
   fav: () => { const s = current(); if (s) setFavorite(s, !s.starred); },
-  open: () => openNow(),
 };
 listen('thumb', (e) => ACT[e.payload]?.()).catch(() => {});

@@ -1,6 +1,6 @@
 //! Scrappy's taskbar preview on Windows (hover the taskbar icon).
-//! - Up to 7 buttons under the preview. The page decides which (music: Favourite, Shuffle,
-//!   Previous, Play/Pause, Next, Repeat, Open Now playing; books: chapters and jumps) and draws
+//! - Up to 7 buttons under the preview. The page decides which (music: Favourite, Previous,
+//!   Play/Pause, Next; books: chapters and jumps) and draws
 //!   their icons itself (`set_icons`), so they match the app and can show numbers (15, 30).
 //!   A click calls the handler with the button's action name, which lib.rs forwards to the page.
 //! - A progress bar on the taskbar icon (`set_progress`): green playing, yellow paused.
