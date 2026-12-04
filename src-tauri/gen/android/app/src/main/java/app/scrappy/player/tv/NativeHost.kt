@@ -55,6 +55,7 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
     root.addView(view, lp()); root.addView(player, lp()); root.addView(toasts, lp())
     player.visibility = View.GONE
     if (android.os.Build.VERSION.SDK_INT >= 26) view.defaultFocusHighlightEnabled = false
+    view.isFocusable = true; view.isFocusableInTouchMode = true
     view.home().setPrefs(homePrefs())
     view.home().onGenreLib = { id -> setLocal("genreLib", id) }
   }
@@ -131,9 +132,10 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
     // Closed by itself while out of sight (stopped()): come back where you were, without asking who's watching.
     val quiet = nprefs.getLong("quiet_until", 0L) > System.currentTimeMillis()
     nprefs.edit().remove("quiet_until").apply()
-    val back = if (quiet) nprefs.getString("quiet_screen", null) else null
+    // The whole way you came (Home > Movies > a film), so Back and the side bar behave as before.
+    val back = if (quiet) nprefs.getString("quiet_screen", null)?.split("\n").orEmpty() else emptyList()
     if (people != null && !quiet) view.who.show(people)
-    if (back != null && back != "#/home" && view.isNative(back)) go(back)
+    for (h in back) if (h.isNotEmpty() && h != "#/home" && view.isNative(h)) go(h)
     // A newer build is looked for once things have settled.
     Net.main.postDelayed({ updater.check(false) }, 6000) // the same as with the page: the update prompt shows when one is ready
   }
@@ -142,6 +144,11 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
   private fun apply() {
     val playing = core.open
     view.visibility = if (playing) View.GONE else View.VISIBLE
+    // A video starting never shows the keyboard from a search left open.
+    if (playing) box?.let { b ->
+      if (b.hasFocus()) (act.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(b.windowToken, 0)
+      b.isFocusable = false; b.isFocusableInTouchMode = false; b.clearFocus()
+    }
     if (!playing && !view.isFocused) view.requestFocus()
     view.invalidate()
   }
@@ -158,7 +165,7 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
   fun stopped() { if (core.open && !core.paused) core.act("pause") }
   /** Scrappy is about to close itself while out of sight (NativeActivity): the next start comes back here. */
   fun closingQuietly() {
-    nprefs.edit().putLong("quiet_until", System.currentTimeMillis() + 6L * 3600 * 1000).putString("quiet_screen", stack.lastOrNull() ?: "#/home").commit()
+    nprefs.edit().putLong("quiet_until", System.currentTimeMillis() + 6L * 3600 * 1000).putString("quiet_screen", stack.joinToString("\n")).commit()
   }
   val playing get() = core.open
   fun destroy() {
@@ -509,6 +516,9 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
         if (closed) return; closed = true
         watcher?.let { b.removeTextChangedListener(it) }; watcher = null
         imm.hideSoftInputFromWindow(b.windowToken, 0)
+        // The box must not get the focus back by itself (it was the first thing able to take it, so
+        // the keyboard came back over the player and the remote typed into it).
+        b.isFocusable = false; b.isFocusableInTouchMode = false
         b.clearFocus(); view.requestFocus()
         done(result)
       }
@@ -519,6 +529,7 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
       }.also { b.addTextChangedListener(it) }
       b.setOnEditorActionListener { v, _, _ -> close(v.text.toString()); true }
       b.onBack = { close(null) }
+      b.isFocusable = true; b.isFocusableInTouchMode = true
       b.requestFocus()
       b.post { imm.showSoftInput(b, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
     }

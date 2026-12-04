@@ -13,7 +13,7 @@ import app.scrappy.player.tv.Net
 /**
  * Scrappy Media Center with no web part: no WebView and no Rust, only the app's own screens and player
  * (NativeHost). Opened from the TV's app row in the Scrappy Media Center build. While the web part is
- * still switched on (the default until the all-native app has been tested on the TV) it hands straight
+ * switched on again (--ez web true, or by itself if the all-native app ever fails to start) it hands straight
  * over to MainActivity, the hybrid app, and closes.
  *   adb shell am start -n app.scrappy.player.native/app.scrappy.player.NativeActivity --ez web false   (all native)
  *   ... --ez web true                                                                                  (back to the hybrid app)
@@ -22,7 +22,7 @@ class NativeActivity : Activity() {
   companion object {
     private const val PREFS = "scrappy_native"
     /** The web part still runs (MainActivity). Switched with --ez web true|false. */
-    fun webOn(a: Activity) = a.getSharedPreferences(PREFS, 0).getBoolean("web_part", true)
+    fun webOn(a: Activity) = a.getSharedPreferences(PREFS, 0).getBoolean("web_part", false)
     /** How long out of sight before Scrappy closes itself. */
     private const val CLOSE_AFTER = 3L * 60 * 1000
   }
