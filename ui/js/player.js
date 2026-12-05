@@ -946,7 +946,7 @@ listen('player-loaded', ({ payload }) => {
   liftSubs(!el.classList.contains('idle'), true);
   applyAspect();
   // External subtitles are added just after loading; give them a moment.
-  if (!S.prefsApplied) { S.prefsApplied = true; const sp = loadPrefs().speed; if (sp) setProp('speed', sp); }
+  if (!S.prefsApplied) { S.prefsApplied = true; setProp('speed', loadPrefs().speed || 1); }
   pickTracks();
   holdSubs();
   // Keep a lookout for late subtitle tracks, then stop looking (the choice stays held).
