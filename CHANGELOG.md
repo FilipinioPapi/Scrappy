@@ -7,6 +7,13 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 54 · Dec 5
+**Movies & TV**
+- Fixed: after dragging Scrappy from one monitor to another with a different refresh rate (say 360 Hz to 144 Hz), video raced ahead of the sound. The player now re-checks the screen's refresh rate whenever the window lands on a different monitor
+- Fixed: a playback speed you picked for one show no longer carries over to the next title you play. Titles without their own saved speed start at 1×
+
+<sub>includes: Movies & TV player</sub>
+
 ### Preview 53 · Dec 4
 **General**
 - Simpler taskbar preview for music: just Favourite, Previous, Play/Pause and Next. Shuffle, Repeat and Open Now playing are gone (they're still in the app's player). Audiobook buttons are unchanged

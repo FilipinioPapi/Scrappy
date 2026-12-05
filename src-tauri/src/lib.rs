@@ -1073,6 +1073,38 @@ fn thumb_cover(app: AppHandle, cover: Option<ThumbCover>) {
     }
 }
 
+/// The video player draws in a child window inside Scrappy's window, and mpv only checks the
+/// screen's refresh rate when its own window moves. Dragging Scrappy to another monitor moves
+/// the parent, not the child, so mpv kept timing frames for the old screen (a 144 Hz rate on a
+/// 60 Hz screen made video race ahead of the sound). When the window lands on a different
+/// monitor, tell mpv's window the displays changed so it measures the new screen again.
+#[cfg(windows)]
+fn recheck_video_refresh(app: &AppHandle) {
+    use std::sync::atomic::{AtomicIsize, Ordering};
+    use windows::core::w;
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, PostMessageW, WM_DISPLAYCHANGE};
+    static LAST_MONITOR: AtomicIsize = AtomicIsize::new(0);
+    let Some(hwnd) = main_hwnd(app) else { return };
+    let parent = HWND(hwnd as isize as *mut core::ffi::c_void);
+    let monitor = unsafe { MonitorFromWindow(parent, MONITOR_DEFAULTTONEAREST) };
+    let m = monitor.0 as isize;
+    if LAST_MONITOR.swap(m, Ordering::Relaxed) == m {
+        return;
+    }
+    // Only the embedded player lives inside Scrappy's window; the pop-out player has its own.
+    let embedded = app.state::<AppState>().player.lock().unwrap().as_ref().map(|(_, e, p)| *e && p.alive()).unwrap_or(false);
+    if !embedded {
+        return;
+    }
+    if let Ok(child) = unsafe { FindWindowExW(Some(parent), None, w!("mpv"), None) } {
+        unsafe {
+            let _ = PostMessageW(Some(child), WM_DISPLAYCHANGE, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 #[tauri::command]
 fn is_fullscreen(app: AppHandle) -> bool {
     app.get_webview_window("main").and_then(|w| w.is_fullscreen().ok()).unwrap_or(false)
@@ -1585,6 +1617,13 @@ pub fn run() {
                         });
                     }
                     _ => {}
+                }
+                // Moved to another monitor: the video must follow that screen's refresh rate.
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+                ) {
+                    recheck_video_refresh(window.app_handle());
                 }
             }
             // Tell the page when the main window is minimised, so it stops drawing things
