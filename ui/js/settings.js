@@ -114,13 +114,19 @@ function refreshHtml(ctx) {
     rows.length > 1 ? scanRow('all', 'ALL', 'All three', 'Quick Scan every tab together', false) : '',
   ]) + '<div class="set-note">Quick Scan reloads that tab from its server and grabs changed posters and covers (a few seconds). Deep Scan asks the server to look for new files first (a minute or a few). Deep Scan needs an admin account on that server.</div>';
 }
+// Floating mini player (fplayer.js): what it turns into when minimized.
+const MINI = [['pill', 'Pill'], ['bubble', 'Bubble'], ['tab', 'Side tab']];
+const miniHtml = () => card('MINI PLAYER', [
+  seg('miniStyle', 'When minimized', 'What the floating player turns into when you press its arrow.', MINI),
+  `<div class="set-mini" data-seg="miniStyle">${MINI.map(([v, l]) => `<button type="button" data-v="${v}" class="${pref('miniStyle') === v ? 'on' : ''}" aria-label="${l}"><span class="lbl">${l}</span><i class="pv pv-${v}"><b></b><em></em><u></u></i></button>`).join('')}</div>`,
+]);
 const ZOOMS = [['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%']];
 const lookHtml = (admin, ctx) => card('DISPLAY', [
   seg('zoom', 'App size', 'Same as Ctrl + and Ctrl −.', ZOOMS, (() => { try { return localStorage.getItem('zoom') || '1'; } catch { return '1'; } })()),
   sw('reduceMotion', 'Reduce motion', 'Fewer animations, and the home banner doesn’t slide by itself.'),
   sw('introSplash', 'Intro splash', 'The “Powered by Jaydenater” intro when Scrappy opens.'),
   admin ? sw('yirEarly', 'Show Year in Review early', 'Normally appears on December 1. Only admins see this.') : '',
-]) + refreshHtml(ctx) + card('STORAGE', [
+]) + refreshHtml(ctx) + miniHtml() + card('STORAGE', [
   row('Image cache', '<span id="setCache">Posters and covers kept on this PC so pages load fast.</span>', '<button type="button" class="btn small secondary" data-act="clearCache">Clear</button>'),
   dd('cacheMax', 'Cache size limit', 'The oldest pictures are removed when it gets bigger.', [['0', 'No limit'], ['500', '500 MB'], ['1024', '1 GB'], ['2048', '2 GB'], ['5120', '5 GB']]),
 ]);
@@ -274,6 +280,7 @@ export async function settingsPage(root, ctx, secId) {
       else setPref(k, v);
       sb.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === sb));
       if (k === 'zoom') setTimeout(() => { if (ctx.alive() && secId === 'look') draw(); }, 400);
+      if (k === 'miniStyle') box.querySelectorAll('[data-seg="miniStyle"] [data-v]').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
       return;
     }
     const b = e.target.closest('[data-act]'); if (!b) return;

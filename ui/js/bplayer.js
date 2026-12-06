@@ -10,6 +10,7 @@ import { esc, toast } from './components.js';
 import { pref, on, onPref } from './prefs.js';
 import { followHTML, followBind, followActive, followRoot, openSettings, FOLLOW_ICON, POP_ICON } from './follow.js';
 import { loadBookmarks, bookmarksFor, onBookmarks, addBookmark, listHtml, wireList, actionToast, MARK } from './bookmarks.js';
+import { mountFloat, syncFloat, setTitle, setProg } from './fplayer.js';
 import { mode, enterBookMode, music as M, setVolume, toggleMute, onMusic, IC } from './mplayer.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -376,16 +377,14 @@ tb.innerHTML = `
     <div class="tp-vol"><button type="button" class="gb" id="tbMute" title="Mute" aria-label="Mute">${IC.vol}</button><div class="mseek vol" id="tbVol"><div class="track"><i></i></div><b></b></div></div>
   </div>`;
 const TB = (id) => tb.querySelector('#' + id);
-function mountTop() {
-  const top = document.getElementById('topbar'); if (!top || tb.isConnected) return;
-  top.insertBefore(tb, top.querySelector('.actions'));
-}
+// Floats at the bottom right now (fplayer.js), not in the top bar.
+function mountTop() { mountFloat(tb); }
 let tbCover = null, tbDrag = false;
 function drawTop() {
   mountTop();
   const show = mode.book && !!B.item && !document.body.classList.contains('tab-music');
   tb.classList.toggle('off', !show);
-  if (mode.book) document.body.classList.toggle('has-tp', show);
+  syncFloat();
   if (!show) return;
   const it = B.item;
   if (it.id !== tbCover) {
@@ -394,7 +393,7 @@ function drawTop() {
     im.classList.remove('in'); im.onload = () => im.classList.add('in'); im.onerror = () => im.classList.remove('in');
     im.src = absCover(it, 120);
   }
-  TB('tbTitle').textContent = it.media?.metadata?.title || '';
+  setTitle(TB('tbTitle'), it.media?.metadata?.title);
   const play = TB('tbPlay'); const showPause = B.playing && B.started;
   if (play.dataset.st !== String(showPause)) { play.dataset.st = String(showPause); play.innerHTML = showPause ? IC.pause : IC.play; play.title = showPause ? 'Pause' : 'Play'; }
   const sp = TB('tbSpd'); sp.textContent = B.speed.toFixed(2) + '×'; sp.classList.toggle('on', B.speed !== 1);
@@ -409,7 +408,7 @@ function drawTopProgress() {
   if (tbDrag) return;
   const { start, end } = span();
   TB('tbPos').textContent = clock(B.pos - start); TB('tbRem').textContent = '-' + clock(end - B.pos);
-  setFill(TB('tbSeek'), (B.pos - start) / Math.max(1, end - start));
+  setFill(TB('tbSeek'), (B.pos - start) / Math.max(1, end - start)); setProg((B.pos - start) / Math.max(1, end - start));
 }
 slider(TB('tbSeek'), (f) => { tbDrag = true; const { start, end } = span(); setFill(TB('tbSeek'), f); TB('tbPos').textContent = clock(f * (end - start)); TB('tbRem').textContent = '-' + clock((1 - f) * (end - start)); },
   (f) => { tbDrag = false; const { start, end } = span(); seekBook(start + f * (end - start)); });

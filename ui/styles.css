@@ -3706,3 +3706,69 @@ html.wp-fs .wp-theaterbtn { display: none; }
 .set-row[data-ref] .btn.scanning:disabled { opacity: 1; }
 .set-row[data-ref] .ref-btns { display: flex; gap: 8px; flex: none; }
 .set-row[data-ref] .set-ic { font-size: 12.5px; }
+
+/* ---------- Floating mini player (fplayer.js): bottom right instead of the top bar ---------- */
+.fp { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 6px 0 9px; box-sizing: border-box;
+  border-radius: 14px; background: rgba(30,20,21,.97); border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.6); transform-origin: right bottom;
+  transition: opacity .38s cubic-bezier(.2,.8,.2,1), transform .5s cubic-bezier(.2,.8,.2,1), filter .38s cubic-bezier(.2,.8,.2,1); }
+.fp.off { opacity: 0; transform: translateY(26px) scale(.94); filter: blur(4px); pointer-events: none; }
+body:not(.tab-music) .fp:not(.off) { transition-delay: .14s; }
+.fp.swap { animation: fpSwap .42s cubic-bezier(.2,.8,.2,1); }
+@keyframes fpSwap { from { opacity: 0; transform: translateY(10px) scale(.9); } }
+.fp .tp { margin: 0; height: auto; padding: 0; max-width: none; overflow: visible; background: none; border: 0; transform: none; filter: none; opacity: 1; transition: none; }
+.fp .tp.off { display: none; }
+.fp-ctl { display: flex; flex-direction: column; gap: 2px; border-left: 1px solid rgba(255,255,255,.07); padding-left: 4px; }
+.fp-ctl .gb { width: 22px; height: 22px; border-radius: 6px; }
+.fp-ctl .gb:hover { color: #fff; background: rgba(255,255,255,.08); }
+.fp-up, .fp-left { display: none; }
+.fp-left { color: var(--muted); }
+/* Long titles scroll across, pause, and loop. */
+.tp-t.mq { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent); }
+.tp-t.mq .mq-in { display: inline-flex; animation: fpMarquee 11s linear infinite; }
+.tp-t.mq .mq-in span { padding-right: 40px; }
+@keyframes fpMarquee { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+html.calm .tp-t.mq .mq-in { animation: none; }
+/* Keep the bottom of long pages clear of it. */
+body.has-fp:not(.tab-music) #view { padding-bottom: 96px; }
+
+/* Minimized: Pill (default) */
+.fp.min.s-pill { height: 52px; border-radius: 26px; padding: 0 8px 0 6px; overflow: hidden; }
+.fp.min.s-pill .tp-v, .fp.min.s-pill .tp-sk, .fp.min.s-pill .fp-ctl, .fp.min.s-pill #tpPrev, .fp.min.s-pill #tbBack { display: none; }
+.fp.min.s-pill .tp-cv { width: 40px; height: 40px; border-radius: 50%; }
+.fp.min.s-pill .tp-mid { width: 196px; }
+.fp.min.s-pill .fp-up { display: grid; width: 30px; height: 30px; }
+.fp.min.s-pill::after { content: ''; position: absolute; left: 24px; bottom: 0; height: 2px; width: calc((100% - 48px) * var(--p, 0)); background: var(--red); border-radius: 1px; }
+/* Minimized: Bubble (cover with a progress ring; hover for play/pause) */
+.fp.min.s-bubble { width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 0; justify-content: center; background: conic-gradient(var(--red) calc(var(--p, 0) * 360deg), rgba(255,255,255,.18) 0); }
+.fp.min.s-bubble .tp-v, .fp.min.s-bubble .tp-sk, .fp.min.s-bubble .fp-ctl, .fp.min.s-bubble .tp-txt, .fp.min.s-bubble .tp-r1 .gb { display: none; }
+.fp.min.s-bubble .tp-mid { width: 0; }
+.fp.min.s-bubble .tp-cv { width: 56px; height: 56px; border-radius: 50%; }
+.fp.min.s-bubble .tp-cv .go { display: none; }
+.fp.min.s-bubble .tp-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 28px; height: 28px; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .2s; }
+.fp.min.s-bubble:hover .tp-play { opacity: 1; }
+/* Minimized: Side tab (tucked into the right edge) */
+.fp.min.s-tab { right: 0; bottom: 44px; height: 60px; padding: 0 6px 0 4px; gap: 4px; border-radius: 14px 0 0 14px; border-right: 0; cursor: pointer; }
+.fp.min.s-tab .tp-mid, .fp.min.s-tab .tp-v, .fp.min.s-tab .fp-ctl { display: none; }
+.fp.min.s-tab .fp-left { display: grid; }
+.fp.min.s-tab .tp-cv { width: 38px; height: 38px; }
+.fp.min.s-tab .tp-cv .go { display: none; }
+.fp.min.s-tab.swap { animation: fpTab .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes fpTab { from { transform: translateX(100%); } }
+.fp-left { order: -1; }
+/* Settings > Look & feel > Mini player: preview pictures (click to pick) */
+.set-mini { display: flex; gap: 14px; padding: 4px 0 16px; }
+.set-mini button { flex: 1; height: 120px; position: relative; overflow: hidden; border-radius: 12px; background: #1A1112; border: 2px solid var(--line); cursor: pointer; padding: 0; font: inherit; color: #D9C3C4; transition: border-color .2s; }
+.set-mini button:hover { border-color: #5a3a3b; }
+.set-mini button.on { border-color: var(--red); }
+.set-mini .lbl { position: absolute; left: 12px; top: 10px; font-size: 12.5px; font-weight: 700; }
+.set-mini .pv { position: absolute; display: flex; align-items: center; gap: 8px; box-sizing: border-box; background: #2a1c1d; border: 1px solid var(--line); }
+.set-mini .pv b { width: 26px; height: 26px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #B3262B, #5A1215); }
+.set-mini .pv em { flex: 1; height: 7px; border-radius: 4px; background: #3A2526; }
+.set-mini .pv u { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--red); }
+.set-mini .pv-pill { right: 12px; bottom: 14px; width: 160px; height: 38px; padding: 0 6px; border-radius: 19px; }
+.set-mini .pv-bubble { right: 14px; bottom: 14px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; justify-content: center; background: conic-gradient(var(--red) 120deg, rgba(255,255,255,.18) 0); }
+.set-mini .pv-bubble b { width: 38px; height: 38px; }
+.set-mini .pv-bubble em, .set-mini .pv-bubble u, .set-mini .pv-tab em, .set-mini .pv-tab u { display: none; }
+.set-mini .pv-tab { right: -1px; bottom: 26px; width: 44px; height: 42px; padding-left: 8px; border-radius: 10px 0 0 10px; }
+.set-mini .pv-tab b { border-radius: 6px; }
+.fp.min.s-bubble .tp-cv { background: #2a1c1d; }

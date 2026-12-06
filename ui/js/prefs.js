@@ -16,7 +16,7 @@ export const DEFAULTS = {
   // Audiobooks
   bSkip: '10/10', bRewind: 'on',
   // Look & feel
-  reduceMotion: 'off', introSplash: 'on', refreshBtn: 'off', yirEarly: 'off', cacheMax: '0',
+  reduceMotion: 'off', introSplash: 'on', refreshBtn: 'off', miniStyle: 'pill', yirEarly: 'off', cacheMax: '0',
   // Updates
   updAuto: 'on',
 };
