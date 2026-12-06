@@ -7,6 +7,13 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 58 · Dec 6
+**General**
+- The floating mini player now always starts as a slim Pill when music or a book plays on Movies & TV. The Pill is the same rounded rectangle as the full player, with the cover, a scrolling title, back, play/pause and next, plus the up arrow to open the full player. A thin red line along the bottom shows how far through you are
+- Removed the Bubble and Side tab styles, and the Mini player section in Settings › Look & feel that picked between them
+
+<sub>includes: floating mini player</sub>
+
 ### Preview 57 · Dec 6
 **General**
 - The refresh button is gone from the top bar by default, to make room. Turn it back on in Settings › Look & feel › "Refresh button in the top bar" (it works the same as before: click for a Quick Scan, right-click for a Deep Scan)

@@ -1,26 +1,22 @@
 // Floating mini player (approved mock, Dec 6): when you leave Music or Audiobooks, the music
 // player (#tplayer, mplayer.js) or book player (#tbook, bplayer.js) floats at the bottom right
-// instead of sitting in the top bar. The corner arrow minimizes it to a Pill, Bubble or Side tab
-// (Settings > Look & feel > Mini player); the X closes it and pauses until you open Music or
+// instead of sitting in the top bar. It always appears minimized as a slim Pill; the arrow opens
+// the full player and folds it back. The X closes it and pauses until you open Music or
 // Audiobooks again. Pure CSS reshapes the same player, so nothing is drawn twice.
-import { pref, onPref } from './prefs.js';
 
 const svg = (d, s = 14) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CHEV = { min: '<path d="M6 9l6 6 6-6"/>', side: '<path d="M9 6l6 6-6 6"/>', up: '<path d="M6 15l6-6 6 6"/>', left: '<path d="M15 6l-6 6 6 6"/>' };
+const CHEV = { min: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>' };
 
 const host = document.createElement('div');
 host.id = 'fplayer'; host.className = 'fp off';
 host.innerHTML = `<div class="fp-ctl">
-    <button type="button" class="gb fp-min" title="Minimize player" aria-label="Minimize player">${svg(CHEV.min)}</button>
     <button type="button" class="gb fp-x" title="Close player" aria-label="Close player">${svg('<path d="M6 6l12 12M18 6 6 18"/>', 13)}</button>
+    <button type="button" class="gb fp-min" title="Minimize player" aria-label="Minimize player">${svg(CHEV.min)}</button>
   </div>
-  <button type="button" class="gb fp-up" title="Show the full player" aria-label="Show the full player">${svg(CHEV.up, 16)}</button>
-  <span class="fp-left" aria-hidden="true">${svg(CHEV.left)}</span>`;
+  <button type="button" class="gb fp-up" title="Show the full player" aria-label="Show the full player">${svg(CHEV.up, 16)}</button>`;
 document.body.appendChild(host);
 
-let minimized = false, closed = false, shownAs = '';
-const STYLES = ['pill', 'bubble', 'tab'];
-const style = () => (STYLES.includes(pref('miniStyle')) ? pref('miniStyle') : 'pill');
+let minimized = true, closed = false, shownAs = '';
 const active = () => host.querySelector('.tp:not(.off)');
 
 /** Put a player (the .tp element) into the floating host. */
@@ -58,17 +54,17 @@ export function syncFloat() {
   if (document.body.classList.contains('tab-music')) closed = false;
   const act = active();
   const show = !!act && !closed;
-  const s = style();
-  const want = `fp${show ? '' : ' off'}${minimized ? ' min' : ''} s-${s}`;
+  // Every time it appears it starts as the Pill.
+  if (show && !shownAs) minimized = true;
+  const want = `fp${show ? '' : ' off'}${minimized ? ' min' : ''}`;
   if (host.className.replace(' swap', '') !== want) {
-    const wasMin = host.classList.contains('min'), hadStyle = host.className.match(/s-(\w+)/)?.[1];
+    const wasMin = host.classList.contains('min');
     host.className = want;
-    // Full <-> minimized (or a new style): a quick settle so the change doesn't jump.
-    if (show && (wasMin !== minimized || (minimized && hadStyle && hadStyle !== s))) { void host.offsetWidth; host.classList.add('swap'); }
+    // Pill <-> full player: a quick settle so the change doesn't jump.
+    if (show && wasMin !== minimized && !host.classList.contains('off')) { void host.offsetWidth; host.classList.add('swap'); }
   }
-  host.querySelector('.fp-min').innerHTML = svg(s === 'tab' ? CHEV.side : CHEV.min);
   document.body.classList.toggle('has-fp', show);
-  const now = show ? `${act.id}:${minimized}:${s}` : '';
+  const now = show ? `${act.id}:${minimized}` : '';
   if (now !== shownAs) { shownAs = now; if (show) refitTitles(); }
 }
 
@@ -78,21 +74,15 @@ function closeIt() {
   // Pause first, then slide away. The play button shows "pause" only while it's playing.
   const play = active()?.querySelector('.tp-play');
   if (play && play.dataset.st === 'true') play.click();
-  closed = true; minimized = false; syncFloat();
+  closed = true; syncFloat();
 }
 host.querySelector('.fp-min').addEventListener('click', minimize);
 host.querySelector('.fp-x').addEventListener('click', closeIt);
 host.querySelector('.fp-up').addEventListener('click', restore);
 host.addEventListener('animationend', (e) => { if (e.target === host) host.classList.remove('swap'); });
-// Minimized: clicking the cover (or anywhere on a Bubble or Side tab that isn't a button) opens it
-// back up instead of going to Music. In a Bubble the play button still works.
+// Pill: clicking the cover or the title opens the full player instead of going to Music.
 host.addEventListener('click', (e) => {
-  if (!minimized) return;
-  const s = style();
-  const onCover = e.target.closest('.tp-cv'), onBtn = e.target.closest('button');
-  if (onCover || (s === 'pill' && e.target.closest('.tp-txt')) || (s !== 'pill' && (!onBtn || onBtn.classList.contains('tp-cv')))) {
-    e.preventDefault(); e.stopPropagation(); restore();
-  }
+  if (!minimized || !(e.target.closest('.tp-cv') || e.target.closest('.tp-txt'))) return;
+  e.preventDefault(); e.stopPropagation(); restore();
 }, true);
-onPref('miniStyle', syncFloat);
 window.addEventListener('resize', () => { if (shownAs) refitTitles(); });
