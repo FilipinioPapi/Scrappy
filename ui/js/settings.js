@@ -98,13 +98,29 @@ const booksHtml = () => card('LISTENING', [
   seg('bSkip', 'Skip back / forward', 'What the skip buttons jump, in seconds.', [['10/10', '10 / 10'], ['10/30', '10 / 30'], ['15/30', '15 / 30'], ['30/30', '30 / 30']]),
   sw('bRewind', 'Rewind a little after a pause', 'Goes back 5 seconds when you carry on after a minute or more (15 after half an hour).'),
 ]);
+// Refresh: the same Quick Scan / Deep Scan as the top-bar button (app.js runs them).
+const REF_ROWS = [['home', 'emby', 'Movies & TV', 'Emby', 'TV'], ['music', 'navidrome', 'Music', 'Navidrome', 'M'], ['audiobooks', 'audiobookshelf', 'Audiobooks', 'Audiobookshelf', 'AB']];
+const REF_IC = ic('<path d="M4.8 10.6a7.4 7.4 0 0 1 13.4-3.7"/><path d="M18.7 3.2v4h-4"/><path d="M19.2 13.4a7.4 7.4 0 0 1-13.4 3.7"/><path d="M5.3 20.8v-4h4"/>');
+const DEEP_IC = ic('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>');
+const refAgo = (t) => { if (!t) return 'not refreshed yet this session'; const m = Math.round((Date.now() - t) / 60000); return 'refreshed ' + (m < 1 ? 'just now' : m === 1 ? '1 min ago' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`); };
+const signedSecs = (ctx) => REF_ROWS.filter(([, k]) => ctx?.session?.servers?.[k]?.signedIn);
+function refreshHtml(ctx) {
+  const rows = signedSecs(ctx);
+  const scanRow = (sec, letter, title, desc, deep) => `<div class="set-row" data-ref="${sec}"><span class="set-ic">${letter}</span>${head(title, `<span class="ref-sub">${desc}</span>`)}
+    <div class="ref-btns"><button type="button" class="btn small secondary ref-q" data-act="scan" data-sec="${sec}">${REF_IC}<span>${sec === 'all' ? 'Quick Scan all' : 'Quick Scan'}</span></button>${deep ? `<button type="button" class="btn small secondary ref-d" data-act="scan" data-sec="${sec}" data-deep="1">${DEEP_IC}<span>Deep Scan</span></button>` : ''}</div></div>`;
+  return card('REFRESH', [
+    sw('refreshBtn', 'Refresh button in the top bar', 'Click it for a Quick Scan, right-click for a Deep Scan.'),
+    ...rows.map(([sec, , name, server, letter]) => scanRow(sec, letter, name, `${server} · ${refAgo(0)}`, true)),
+    rows.length > 1 ? scanRow('all', 'ALL', 'All three', 'Quick Scan every tab together', false) : '',
+  ]) + '<div class="set-note">Quick Scan reloads that tab from its server and grabs changed posters and covers (a few seconds). Deep Scan asks the server to look for new files first (a minute or a few). Deep Scan needs an admin account on that server.</div>';
+}
 const ZOOMS = [['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%']];
-const lookHtml = (admin) => card('DISPLAY', [
+const lookHtml = (admin, ctx) => card('DISPLAY', [
   seg('zoom', 'App size', 'Same as Ctrl + and Ctrl −.', ZOOMS, (() => { try { return localStorage.getItem('zoom') || '1'; } catch { return '1'; } })()),
   sw('reduceMotion', 'Reduce motion', 'Fewer animations, and the home banner doesn’t slide by itself.'),
   sw('introSplash', 'Intro splash', 'The “Powered by Jaydenater” intro when Scrappy opens.'),
   admin ? sw('yirEarly', 'Show Year in Review early', 'Normally appears on December 1. Only admins see this.') : '',
-]) + card('STORAGE', [
+]) + refreshHtml(ctx) + card('STORAGE', [
   row('Image cache', '<span id="setCache">Posters and covers kept on this PC so pages load fast.</span>', '<button type="button" class="btn small secondary" data-act="clearCache">Clear</button>'),
   dd('cacheMax', 'Cache size limit', 'The oldest pictures are removed when it gets bigger.', [['0', 'No limit'], ['500', '500 MB'], ['1024', '1 GB'], ['2048', '2 GB'], ['5120', '5 GB']]),
 ]);
@@ -202,10 +218,11 @@ export async function settingsPage(root, ctx, secId) {
     <div class="set-body"><div class="kicker">${KICKER[secId]}</div><h1 class="set-title disp">${sec.name}</h1>${secId === 'health' ? '<div class="set-note top">Only you (and other admins) see the Admin section.</div>' : ''}<div id="setSec"></div></div></div>`;
   const box = root.querySelector('#setSec');
   const draw = () => {
-    box.innerHTML = { account: () => accountHtml(ctx), tv: tvHtml, subs: subsHtml, music: musicHtml, books: booksHtml, look: () => lookHtml(admin), updates: updatesHtml, about: aboutHtml, health: () => '', requests: () => '' }[secId]();
+    box.innerHTML = { account: () => accountHtml(ctx), tv: tvHtml, subs: subsHtml, music: musicHtml, books: booksHtml, look: () => lookHtml(admin, ctx), updates: updatesHtml, about: aboutHtml, health: () => '', requests: () => '' }[secId]();
     if (secId === 'updates') mountUpdates();
     if (secId === 'health') fillHealth(box, ctx.alive);
     if (secId === 'requests') fillRequests(box, ctx.alive);
+    if (secId === 'look') window.dispatchEvent(new CustomEvent('scrappy:scanask', { detail: signedSecs(ctx).map((r) => r[0]) }));
     if (secId === 'look') invoke('cache_size').then((c) => { const el = box.querySelector('#setCache'); if (el) el.textContent = `Posters and covers kept on this PC so pages load fast. Using ${fmtMB(c.bytes)}.`; }).catch(() => {});
     if (secId === 'account') invoke('autostart_get').then((v) => { const el = box.querySelector('#setAutostart'); if (el) el.checked = !!v; }).catch(() => {});
   };
@@ -214,6 +231,26 @@ export async function settingsPage(root, ctx, secId) {
   refreshAdmin().then((a) => { if (!ctx.alive() || a === admin) return; admin = a; if (sec.admin && !a) { location.replace('#/settings/account'); return; } root.querySelector('#setNav').innerHTML = nav(); if (secId === 'look') draw(); }).catch(() => {});
 
   if (secId === 'health' || secId === 'requests') return; // wired in their own fill functions
+
+  if (secId === 'look') {
+    const onScan = (e) => {
+      if (!ctx.alive()) { window.removeEventListener('scrappy:scanstate', onScan); return; }
+      const { busy, last, admin: adm } = e.detail;
+      box.querySelectorAll('[data-ref]').forEach((r) => {
+        const sec = r.dataset.ref, srv = REF_ROWS.find((x) => x[0] === sec);
+        r.querySelectorAll('[data-act="scan"]').forEach((b) => {
+          const deep = !!b.dataset.deep, dr = r.classList.contains('deep-run'), mine = busy === sec && (deep ? dr : !dr);
+          b.classList.toggle('scanning', mine);
+          b.disabled = !!busy;
+          if (deep) { const locked = adm[sec] === false; b.classList.toggle('off', locked); b.title = locked ? `Needs an admin account on ${srv[3]}.` : ''; }
+          b.querySelector('span').textContent = mine ? 'Scanning…' : deep ? 'Deep Scan' : sec === 'all' ? 'Quick Scan all' : 'Quick Scan';
+        });
+        if (!busy) r.classList.remove('deep-run');
+        if (srv) r.querySelector('.ref-sub').textContent = `${srv[3]} · ${refAgo(last[sec])}`;
+      });
+    };
+    window.addEventListener('scrappy:scanstate', onScan);
+  }
 
   box.addEventListener('change', async (e) => {
     const t = e.target;
@@ -241,7 +278,11 @@ export async function settingsPage(root, ctx, secId) {
     }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
-    if (act === 'switch') location.hash = `#/servers/${b.dataset.k}`;
+    if (act === 'scan') {
+      if (b.disabled || b.classList.contains('off')) return;
+      if (b.dataset.deep) b.closest('[data-ref]').classList.add('deep-run');
+      window.dispatchEvent(new CustomEvent('scrappy:scan', { detail: { sec: b.dataset.sec, deep: !!b.dataset.deep } }));
+    } else if (act === 'switch') location.hash = `#/servers/${b.dataset.k}`;
     else if (act === 'signout') {
       const name = SRV.find((x) => x[0] === b.dataset.k)?.[1];
       await api.serverLogout(b.dataset.k).catch((err) => toast(String(err), true));

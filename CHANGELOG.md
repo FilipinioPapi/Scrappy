@@ -7,6 +7,13 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 57 · Dec 6
+**General**
+- The refresh button is gone from the top bar by default, to make room. Turn it back on in Settings › Look & feel › "Refresh button in the top bar" (it works the same as before: click for a Quick Scan, right-click for a Deep Scan)
+- New: a Refresh section in Settings › Look & feel. Each tab you're signed into (Movies & TV, Music, Audiobooks) has its own Quick Scan and Deep Scan buttons, with when it was last refreshed. "All three" does a Quick Scan on every tab together. The button spins while a scan runs and a message pops up when it's done
+
+<sub>includes: top bar, Settings Look & feel</sub>
+
 ### Preview 56 · Dec 6
 **Watch parties (new)**
 - New: a Watch party button in the top bar, where Requests used to be (Requests is hidden for now). A small red dot shows when a party is on right now

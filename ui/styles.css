@@ -3696,3 +3696,13 @@ html.wp-fs .wp-room.idle .wp-dock { transform: translateY(10px); }
 .wp-side { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 .wp-endbtn { justify-content: center; display: flex; align-items: center; }
 html.wp-fs .wp-theaterbtn { display: none; }
+
+/* Settings > Look & feel > Refresh: Quick / Deep Scan buttons */
+.set-row[data-ref] .btn { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.set-row[data-ref] .btn svg { width: 15px; height: 15px; }
+.set-row[data-ref] .btn.scanning svg { animation: refSpin 1s cubic-bezier(.4,0,.2,1) infinite; }
+.set-row[data-ref] .btn:disabled:not(.scanning), .set-row[data-ref] .btn.off { opacity: .45; cursor: default; }
+.set-row[data-ref] .btn.scanning { cursor: default; }
+.set-row[data-ref] .btn.scanning:disabled { opacity: 1; }
+.set-row[data-ref] .ref-btns { display: flex; gap: 8px; flex: none; }
+.set-row[data-ref] .set-ic { font-size: 12.5px; }
