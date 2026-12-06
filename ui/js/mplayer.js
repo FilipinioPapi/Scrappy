@@ -225,7 +225,7 @@ export function toggleMute() {
 }
 
 // Favorites (Subsonic "star").
-export async function setFavorite(song, on) {
+export async function setFavorite(song, on, { quiet = false } = {}) {
   try {
     await api.nd(on ? 'star' : 'unstar', `id=${encodeURIComponent(song.id)}`);
     const stamp = on ? new Date().toISOString() : undefined;
@@ -233,8 +233,9 @@ export async function setFavorite(song, on) {
     song.starred = stamp;
     save(); notify();
     window.dispatchEvent(new CustomEvent('music:favorite', { detail: { id: song.id, on } }));
-    toast(on ? 'Added to Favorites.' : 'Removed from Favorites.');
-  } catch (e) { fail(e); }
+    if (!quiet) toast(on ? 'Added to Favorites.' : 'Removed from Favorites.');
+    return true;
+  } catch (e) { fail(e); return false; }
 }
 
 // ---------- Events from mpv ----------

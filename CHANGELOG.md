@@ -7,6 +7,14 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 55 · Dec 5
+**Music**
+- New: the Albums page sorts four ways: Artist, Album title, Release date (newest year first) and Newest (recently added). Scrappy remembers the one you picked
+- New: when sorted by Artist or Album title, a strip of letters down the right side jumps straight to that letter. Letters with nothing under them are greyed out, and the letter you're on lights up as you scroll
+- New: every song on the Albums page has a heart. Hover a song and click the heart to add it to Favorites (the heart just pops red), click a red heart to take it out, with a quick Undo beside it
+
+<sub>includes: Music Albums page</sub>
+
 ### Preview 54 · Dec 5
 **Movies & TV**
 - Fixed: after dragging Scrappy from one monitor to another with a different refresh rate (say 360 Hz to 144 Hz), video raced ahead of the sound. The player now re-checks the screen's refresh rate whenever the window lands on a different monitor

@@ -297,11 +297,18 @@ export function songRow(s, i, { cols = ['album', 'added'], numbers = false } = {
   </div>`;
 }
 // Clicks on rows: double-click or the row's play button plays from that song.
-export function wireSongs(el, getSongs, from) {
+// quietFav: the heart just animates when a song is added; removing one shows a small
+// "Removed from Favorites · Undo" bubble beside it instead of the usual message.
+export function wireSongs(el, getSongs, from, { quietFav = false } = {}) {
   el.addEventListener('click', (e) => {
     const row = e.target.closest('.srow[data-i]'); if (!row || e.target.closest('a')) return;
     const songs = getSongs(); const i = +row.dataset.i; const s = songs[i]; if (!s) return;
-    if (e.target.closest('.sfav')) { setFavorite(s, !s.starred); return; }
+    if (e.target.closest('.sfav')) {
+      if (!quietFav) { setFavorite(s, !s.starred); return; }
+      const on = !s.starred;
+      setFavorite(s, on, { quiet: true }).then((ok) => { if (ok && !on) undoBubble(row, s); });
+      return;
+    }
     if (e.target.closest('.smore')) { songMenu(s, e.target.closest('.smore')); return; }
     if (e.target.closest('.rowplay')) { if (current()?.id === s.id) togglePlay(); else playSongs(songs, i, { from, shuffle: false }); return; }
     el.querySelectorAll('.srow.sel').forEach((r) => r.classList.remove('sel'));
@@ -337,8 +344,22 @@ function syncRows() {
 }
 onMusic(syncRows);
 window.addEventListener('music:favorite', ({ detail: { id, on } }) => {
-  document.querySelectorAll(`.srow[data-id="${CSS.escape(id)}"] .sfav`).forEach((b) => { b.classList.toggle('on', on); b.innerHTML = on ? IC.heartOn : IC.heart; b.title = on ? 'Remove from Favorites' : 'Add to Favorites'; });
+  document.querySelectorAll(`.srow[data-id="${CSS.escape(id)}"] .sfav`).forEach((b) => {
+    b.classList.toggle('on', on); b.innerHTML = on ? IC.heartOn : IC.heart; b.title = on ? 'Remove from Favorites' : 'Add to Favorites';
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  });
+  if (on) document.querySelectorAll(`.srow[data-id="${CSS.escape(id)}"] .fbub`).forEach((x) => x.remove());
 });
+function undoBubble(row, s) {
+  document.querySelectorAll('.fbub').forEach((x) => x.remove());
+  const b = document.createElement('div');
+  b.className = 'fbub';
+  b.innerHTML = 'Removed from Favorites<button type="button">Undo</button>';
+  b.querySelector('button').onclick = (e) => { e.stopPropagation(); b.remove(); setFavorite(s, true, { quiet: true }); };
+  b.addEventListener('click', (e) => e.stopPropagation());
+  row.appendChild(b);
+  setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 250); }, 3200);
+}
 
 // ---------- Menus ----------
 const menuEl = document.createElement('div');
@@ -986,28 +1007,58 @@ export function drawInPieces(box, parts, { first = 8, step = 24, empty = '', ali
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 300 }) : (f) => setTimeout(f, 30);
   const more = () => { if (stop || n >= parts.length || !alive() || !box.isConnected) return; box.insertAdjacentHTML('beforeend', parts.slice(n, n + step).join('')); n += step; after?.(); idle(more); };
   if (n < parts.length) idle(more);
-  return () => { stop = true; };
+  const halt = () => { stop = true; };
+  // Draw everything up to part i straight away (used to jump to a letter not drawn yet).
+  halt.upTo = (i) => { if (stop || i < n || !box.isConnected) return; box.insertAdjacentHTML('beforeend', parts.slice(n, i + 1).join('')); n = i + 1; after?.(); };
+  return halt;
 }
+// The four ways to sort the Albums page. A-Z letters (and the jump rail) on Artist and Album title.
+const ALBUM_SORTS = [['artist', 'Artist'], ['title', 'Album title'], ['date', 'Release date'], ['newest', 'Newest']];
+const azLetter = (t) => { const c = (t || '').trim().normalize('NFD')[0]?.toUpperCase() || '#'; return /[A-Z]/.test(c) ? c : '#'; };
+const azCmp = (x, y) => (azLetter(y) === '#') - (azLetter(x) === '#') || x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true });
+const addedAgo = (iso) => {
+  const d = iso ? (Date.now() - Date.parse(iso)) / 864e5 : NaN; if (!(d >= 0)) return '';
+  const n = (v, w) => `Added ${v} ${w}${v === 1 ? '' : 's'} ago`;
+  return d < 1 ? 'Added today' : d < 2 ? 'Added yesterday' : d < 7 ? n(Math.floor(d), 'day') : d < 30 ? n(Math.round(d / 7), 'week') : d < 365 ? n(Math.round(d / 30), 'month') : n(Math.round(d / 365), 'year');
+};
+const addedBand = (iso) => { const d = iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity; return d < 7 ? 'This week' : d < 30 ? 'This month' : d < 365 ? 'This year' : 'Earlier'; };
 async function albumsPage(v) {
   const { main, alive, params } = v;
-  const sort = params.get('sort') || 'artist';
+  let sort = params.get('sort') || localStorage.getItem('malbumsort') || 'artist';
+  if (!ALBUM_SORTS.some(([k]) => k === sort)) sort = 'artist';
+  localStorage.setItem('malbumsort', sort);
+  const az = sort === 'artist' || sort === 'title';
   const { list: first, fresh } = await albumsFast(sort === 'newest' ? 'newest' : 'alphabeticalByArtist');
   if (!alive()) return;
-  let albums = first, groups = [];
+  let albums = first, groups = [], secs = [];
+  // secs: the page's sections in order, each { key, head, groups: [{ id, name, albums }] }.
   const regroup = () => {
-    const artists = new Map();
-    for (const a of albums) { const k = sort === 'newest' ? '_' : (a.artistId || a.artist); if (!artists.has(k)) artists.set(k, { id: a.artistId, name: a.artist, albums: [] }); artists.get(k).albums.push(a); }
-    groups = [...artists.values()];
+    let list = albums;
+    if (sort === 'artist') list = albums.slice().sort((x, y) => azCmp(x.artist || '', y.artist || '') || (x.year || 0) - (y.year || 0) || azCmp(x.name || '', y.name || ''));
+    else if (sort === 'title') list = albums.slice().sort((x, y) => azCmp(x.name || '', y.name || '') || azCmp(x.artist || '', y.artist || ''));
+    else if (sort === 'date') list = albums.slice().sort((x, y) => (y.year || 0) - (x.year || 0) || azCmp(x.artist || '', y.artist || '') || azCmp(x.name || '', y.name || ''));
+    const keyOf = sort === 'artist' ? (a) => azLetter(a.artist) : sort === 'title' ? (a) => azLetter(a.name) : sort === 'date' ? (a) => (a.year ? String(a.year) : 'Unknown year') : (a) => addedBand(a.created);
+    const artists = new Map(); secs = [];
+    for (const a of list) {
+      const key = keyOf(a);
+      let sec = secs[secs.length - 1];
+      if (!sec || sec.key !== key) { sec = { key, head: key, groups: [] }; secs.push(sec); }
+      const gk = sort === 'artist' ? (a.artistId || a.artist) : '_';
+      let g = sec.groups[sec.groups.length - 1];
+      if (!g || g.k !== gk) { g = { k: gk, id: a.artistId, name: a.artist, albums: [] }; sec.groups.push(g); if (sort === 'artist') artists.set(gk, g); }
+      g.albums.push(a);
+    }
+    groups = sort === 'artist' ? [...artists.values()] : [];
   };
   regroup();
   const countText = () => `${plural(albums.length, 'album')} · ${plural(new Set(albums.map((a) => a.artistId)).size, 'artist')}`;
   main.innerHTML = `
     <div class="mpage-h"><h1 class="disp">Albums</h1><span class="t2 cnt" id="aCnt">${countText()}</span>
       <label class="msearch wide">${MI.search}<input type="search" id="aFind" placeholder="Search albums, artists, songs" spellcheck="false"></label>
-      <div class="seg"><a href="#/music/albums" class="${sort === 'artist' ? 'on' : ''}">By artist</a><a href="#/music/albums?sort=newest" class="${sort === 'newest' ? 'on' : ''}">Newest</a></div>
+      <div class="asort"><span class="asort-l">Sort</span><div class="seg">${ALBUM_SORTS.map(([k, l]) => `<a href="#/music/albums?sort=${k}" class="${sort === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     </div>
-    <div id="aList"></div>`;
-  const list = main.querySelector('#aList');
+    <div id="aList"></div><nav class="rail" id="aRail" aria-label="Jump to letter" hidden></nav><div class="azbig" id="aBig" aria-hidden="true"></div>`;
+  const list = main.querySelector('#aList'), rail = main.querySelector('#aRail'), bigEl = main.querySelector('#aBig');
   // The song list's space is kept from the start (two columns of 36px rows), so nothing below
   // moves when the songs arrive.
   const songsH = (n, cols = 2) => Math.max(40, Math.ceil((n || 0) / cols) * 36);
@@ -1015,22 +1066,70 @@ async function albumsPage(v) {
   const block = (a) => `<div class="ab" data-album="${esc(a.id)}" style="--s2:${songsH(a.songCount)}px;--s1:${songsH(a.songCount, 1)}px">
       <a class="ab-cover" href="${href('album', a.id)}">${coverHtml(a.coverArt, a.name, 400)}<button type="button" class="hoverplay" data-playalbum="${esc(a.id)}" aria-label="Play">${IC.play}</button></a>
       <div class="ab-body"><a class="ab-t disp" href="${href('album', a.id)}">${esc(a.name)}</a>
-        <div class="t2">${[sort === 'newest' ? a.artist : '', a.year, a.genre, plural(a.songCount, 'song'), totalTime(a.duration || 0)].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="t2">${[sort !== 'artist' ? a.artist : '', sort === 'newest' ? addedAgo(a.created) : '', a.year, a.genre, plural(a.songCount, 'song'), totalTime(a.duration || 0)].filter(Boolean).map(esc).join(' · ')}</div>
         <div class="ab-btns"><button type="button" class="btn" data-abplay="${esc(a.id)}" data-playctx="album:${esc(a.id)}">${IC.play}<span>Play</span></button><button type="button" class="btn secondary" data-abshuf="${esc(a.id)}">${IC.shuffle}<span>Shuffle</span></button><button type="button" class="gb sq" data-abmore="${esc(a.id)}" aria-label="More">${IC.more}</button></div>
         <div class="ab-songs" data-songs="${esc(a.id)}">${waitHtml}</div></div></div>`;
-  let stopDraw = null, lastFilter = '';
+  const artistGroup = (g) => `<section class="ag">
+      <div class="ag-h"><a class="ag-a" href="${g.id ? href('artist', g.id) : '#'}">${coverHtml(g.albums[0].coverArt && 'ar-' + g.id, g.name, 120, 'round')}<div><div class="disp">${esc(g.name)}</div><div class="t2">${plural(g.albums.length, 'album')} · ${plural(g.albums.reduce((n, a) => n + (a.songCount || 0), 0), 'song')}</div></div></a>
+      ${g.id ? `<button type="button" class="btn secondary sm" data-shufartist="${esc(g.id)}">${IC.shuffle}<span>Shuffle artist</span></button>` : ''}</div>
+      ${g.albums.map(block).join('')}</section>`;
+  let stopDraw = null, lastFilter = '', partOf = new Map();
   const draw = (filter = '') => {
     lastFilter = filter;
     const f = filter.trim().toLowerCase();
-    const gs = groups.map((g) => ({ ...g, albums: f ? g.albums.filter((a) => (a.name + ' ' + a.artist).toLowerCase().includes(f)) : g.albums })).filter((g) => g.albums.length);
-    const parts = sort === 'newest' ? gs.flatMap((g) => g.albums.map(block)) : gs.map((g) => `<section class="ag">
-      <div class="ag-h"><a class="ag-a" href="${g.id ? href('artist', g.id) : '#'}">${coverHtml(g.albums[0].coverArt && 'ar-' + g.id, g.name, 120, 'round')}<div><div class="disp">${esc(g.name)}</div><div class="t2">${plural(g.albums.length, 'album')} · ${plural(g.albums.reduce((n, a) => n + (a.songCount || 0), 0), 'song')}</div></div></a>
-      ${g.id ? `<button type="button" class="btn secondary sm" data-shufartist="${esc(g.id)}">${IC.shuffle}<span>Shuffle artist</span></button>` : ''}</div>
-      ${g.albums.map(block).join('')}</section>`);
+    const match = (a) => !f || (a.name + ' ' + a.artist).toLowerCase().includes(f);
+    const parts = []; partOf = new Map();
+    for (const sec of secs) {
+      const gs = sec.groups.map((g) => ({ ...g, albums: g.albums.filter(match) })).filter((g) => g.albums.length);
+      if (!gs.length) continue;
+      const n = gs.reduce((t, g) => t + g.albums.length, 0);
+      const head = `<div class="lsec asec" data-az="${esc(sec.key)}">${esc(sec.head)}<span>${sort === 'artist' ? plural(gs.length, 'artist') : plural(n, 'album')}</span></div>`;
+      partOf.set(sec.key, parts.length);
+      const pieces = sort === 'artist' ? gs.map(artistGroup) : gs.flatMap((g) => g.albums.map(block));
+      pieces[0] = head + pieces[0];
+      parts.push(...pieces);
+    }
+    rail.hidden = !az || !parts.length;
+    if (az) rail.innerHTML = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((L) => `<button type="button" class="${partOf.has(L) ? '' : 'off'}" data-l="${L}" aria-label="Jump to ${L}">${L}</button>`).join('');
     stopDraw?.(); near.disconnect(); far.disconnect();
-    stopDraw = drawInPieces(list, parts, { first: sort === 'newest' ? 10 : 6, step: sort === 'newest' ? 16 : 6, empty: '<div class="empty">No albums match.</div>', alive, after: observe });
-    syncRows();
+    stopDraw = drawInPieces(list, parts, { first: sort === 'artist' ? 6 : 10, step: sort === 'artist' ? 6 : 16, empty: '<div class="empty">No albums match.</div>', alive, after: observe });
+    syncRows(); spy();
   };
+  // A-Z rail: jump to a letter (drawing the page up to it first if it isn't drawn yet),
+  // flash the letter big in the middle, and keep the letter you're on lit while scrolling.
+  let lockSpy = 0, bigT;
+  const lit = (L) => rail.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === L));
+  rail.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); const L = b?.dataset.l; if (!b || b.classList.contains('off') || !partOf.has(L)) return;
+    stopDraw?.upTo?.(partOf.get(L));
+    const h = list.querySelector(`.asec[data-az="${CSS.escape(L)}"]`); if (!h) return;
+    lockSpy = Date.now(); lit(L);
+    const to = () => window.scrollY + h.getBoundingClientRect().top - 130;
+    window.scrollTo({ top: to(), behavior: 'smooth' });
+    // Albums further up may settle to their real height as they're passed; land exactly.
+    const land = (tries) => setTimeout(() => {
+      if (!h.isConnected) return;
+      const off = h.getBoundingClientRect().top - 130;
+      if (Math.abs(off) > 4) window.scrollTo({ top: to() });
+      if (tries) land(tries - 1);
+    }, 220);
+    setTimeout(() => land(2), 700);
+    bigEl.textContent = L; bigEl.classList.remove('show'); void bigEl.offsetWidth; bigEl.classList.add('show');
+    clearTimeout(bigT); bigT = setTimeout(() => bigEl.classList.remove('show'), 850);
+    h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash');
+  });
+  let spyQ = false;
+  const spy = () => {
+    if (!az || spyQ) return; spyQ = true;
+    requestAnimationFrame(() => {
+      spyQ = false; if (Date.now() - lockSpy < 900 || !list.isConnected) return;
+      let cur = null;
+      for (const h of list.querySelectorAll('.asec')) { if (h.getBoundingClientRect().top <= 150) cur = h.dataset.az; else break; }
+      lit(cur || list.querySelector('.asec')?.dataset.az);
+    });
+  };
+  window.addEventListener('scroll', spy, { passive: true });
+  v.ctx.onLeave(() => window.removeEventListener('scroll', spy));
   // Each album's songs: the saved copy straight away, then the server's (a few at a time)
   // to catch changes. Songs are drawn as an album nears the screen and dropped again once
   // it is far away, so the page stays light however far you scroll.
@@ -1049,10 +1148,10 @@ async function albumsPage(v) {
   const fill = (box, id, songs) => {
     const cur = current();
     const half = Math.ceil(songs.length / 2);
-    const col = (arr, off) => `<div class="ab-col">${arr.map((s, i) => `<div class="srow mini${cur?.id === s.id ? ' now' + (music.playing ? ' playing' : '') : ''}" data-i="${off + i}" data-id="${esc(s.id)}"><span class="c-f">${s.starred ? `<span class="minifav">${IC.heartOn}</span>` : ''}</span><span class="c-n"><b>${s.track || off + i + 1}</b>${MI.eq}<button type="button" class="rowplay" aria-label="Play">${IC.play}</button></span><span class="c-t t1">${esc(s.title)}</span><span class="c-l t2">${fmt(s.duration)}</span><span class="c-m"><button type="button" class="gb smore" aria-label="More">${IC.more}</button></span></div>`).join('')}</div>`;
+    const col = (arr, off) => `<div class="ab-col">${arr.map((s, i) => `<div class="srow mini${cur?.id === s.id ? ' now' + (music.playing ? ' playing' : '') : ''}" data-i="${off + i}" data-id="${esc(s.id)}"><span class="c-f"><button type="button" class="gb sfav${s.starred ? ' on' : ''}" title="${s.starred ? 'Remove from Favorites' : 'Add to Favorites'}" aria-label="${s.starred ? 'Remove from Favorites' : 'Add to Favorites'}">${s.starred ? IC.heartOn : IC.heart}</button></span><span class="c-n"><b>${s.track || off + i + 1}</b>${MI.eq}<button type="button" class="rowplay" aria-label="Play">${IC.play}</button></span><span class="c-t t1">${esc(s.title)}</span><span class="c-l t2">${fmt(s.duration)}</span><span class="c-m"><button type="button" class="gb smore" aria-label="More">${IC.more}</button></span></div>`).join('')}</div>`;
     box.innerHTML = col(songs.slice(0, half), 0) + col(songs.slice(half), half);
     box.dataset.shown = sig(songs);
-    if (!box.dataset.wired) { box.dataset.wired = 1; wireSongs(box, () => songsOf.get(id) || [], { type: 'album', id, name: albums.find((x) => x.id === id)?.name }); }
+    if (!box.dataset.wired) { box.dataset.wired = 1; wireSongs(box, () => songsOf.get(id) || [], { type: 'album', id, name: albums.find((x) => x.id === id)?.name }, { quietFav: true }); }
   };
   const near = new IntersectionObserver((ents) => ents.forEach(async (en) => {
     if (!en.isIntersecting) return; near.unobserve(en.target); far.observe(en.target);
