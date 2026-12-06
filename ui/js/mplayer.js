@@ -5,6 +5,7 @@ import { api, listen, IMG_BASE } from './api.js';
 import { esc, toast } from './components.js';
 
 import { on, onPref } from './prefs.js';
+import { mountFloat, syncFloat, setTitle, setProg } from './fplayer.js';
 
 const { invoke } = window.__TAURI__.core;
 
@@ -324,20 +325,18 @@ tp.innerHTML = `
     <div class="tp-vol"><button type="button" class="gb" id="tpMute" title="Mute" aria-label="Mute">${IC.vol}</button><div class="mseek vol" id="tpVol"><div class="track"><i></i></div><b></b></div></div>
   </div>`;
 const T = (id) => tp.querySelector('#' + id);
-function mountTop() {
-  const top = document.getElementById('topbar'); if (!top || tp.isConnected) return;
-  top.insertBefore(tp, top.querySelector('.actions'));
-}
+// Floats at the bottom right now (fplayer.js), not in the top bar.
+function mountTop() { mountFloat(tp); }
 mountTop();
 let tpCoverId = null;
 function drawTop() {
   mountTop();
   // While a book plays, bplayer.js shows its own top-bar player instead.
-  if (mode.book) { tp.classList.add('off'); return; }
+  if (mode.book) { tp.classList.add('off'); syncFloat(); return; }
   const cur = current();
   const show = !!cur && !document.body.classList.contains('tab-music');
   tp.classList.toggle('off', !show);
-  document.body.classList.toggle('has-tp', show);
+  syncFloat();
   if (!cur) return;
   if (cur.coverArt !== tpCoverId) {
     tpCoverId = cur.coverArt;
@@ -345,7 +344,7 @@ function drawTop() {
     im.classList.remove('in'); im.onload = () => im.classList.add('in');
     im.src = cover(cur.coverArt, 120);
   }
-  T('tpTitle').textContent = cur.title || ''; T('tpSub').textContent = cur.artist || '';
+  setTitle(T('tpTitle'), cur.title); T('tpSub').textContent = cur.artist || '';
   const on = !!cur.starred; const f = T('tpFav');
   f.innerHTML = on ? IC.heartOn : IC.heart; f.classList.toggle('on', on); f.title = on ? 'Remove from Favorites' : 'Add to Favorites';
   const play = T('tpPlay'); const showPause = S.playing && S.started;
@@ -362,7 +361,7 @@ function drawTopProgress() {
   if (tp.classList.contains('off') || tpDrag) return;
   const d = S.dur || current()?.duration || 0;
   T('tpPos').textContent = fmt(S.pos); T('tpDur').textContent = fmt(d);
-  setFill(T('tpSeek'), d ? S.pos / d : 0);
+  setFill(T('tpSeek'), d ? S.pos / d : 0); setProg(d ? S.pos / d : 0);
 }
 let lastCoverId = null;
 

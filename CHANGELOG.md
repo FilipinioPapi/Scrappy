@@ -7,6 +7,16 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 57 · Dec 6
+**General**
+- The refresh button is gone from the top bar by default, to make room. Turn it back on in Settings › Look & feel › "Refresh button in the top bar" (it works the same as before: click for a Quick Scan, right-click for a Deep Scan)
+- New: a Refresh section in Settings › Look & feel. Each tab you're signed into (Movies & TV, Music, Audiobooks) has its own Quick Scan and Deep Scan buttons, with when it was last refreshed. "All three" does a Quick Scan on every tab together. The button spins while a scan runs and a message pops up when it's done
+- The music and audiobook mini player has moved out of the top bar. On Movies & TV it now floats in the bottom right corner, with the same look and buttons as before. Long song and book titles scroll across so you can read the whole name
+- New: the arrow in its corner minimizes it. Pick what it turns into in Settings › Look & feel › Mini player: a Pill (cover, title, play/pause and next; the default), a Bubble (the cover with a ring showing how far through you are; hover for play/pause) or a Side tab tucked into the right edge. Click it to bring the full player back
+- New: the X closes it and pauses the music. It stays gone on Movies & TV until you open Music or Audiobooks again
+
+<sub>includes: top bar, floating mini player, Settings Look & feel</sub>
+
 ### Preview 56 · Dec 6
 **Watch parties (new)**
 - New: a Watch party button in the top bar, where Requests used to be (Requests is hidden for now). A small red dot shows when a party is on right now

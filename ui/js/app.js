@@ -295,10 +295,17 @@ async function isAdmin(sec) {
   return (adminCache[sec] = ok);
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let scanning = false;
+// The top-bar button is hidden unless Settings > Look & feel turns it on; the same scans run from there.
+const refreshWrap = refreshBtn.closest('.refresh-wrap');
+const showRefreshBtn = () => { refreshWrap.hidden = !on('refreshBtn'); if (refreshWrap.hidden) refMenu.hidden = true; };
+showRefreshBtn(); onPref('refreshBtn', showRefreshBtn);
+let scanning = false, scanSec = '', allRun = false;
+// Tell an open Settings page what is scanning and when each tab was last refreshed.
+const scanState = () => window.dispatchEvent(new CustomEvent('scrappy:scanstate', { detail: { busy: allRun ? 'all' : scanning ? scanSec : '', last: { ...lastRefresh }, admin: { ...adminCache } } }));
+const setScanning = (sec) => { scanning = !!sec; scanSec = sec || ''; refreshBtn.classList.toggle('scanning', scanning); scanState(); };
 async function quickScan(sec = curSection(), quietToast = false) {
   if (scanning) return;
-  scanning = true; refreshBtn.classList.add('scanning'); refMenu.hidden = true;
+  setScanning(sec); refMenu.hidden = true;
   try {
     const [covers] = await Promise.all([
       api.refreshCovers(sec).catch(() => 0),
@@ -306,16 +313,18 @@ async function quickScan(sec = curSection(), quietToast = false) {
     ]);
     // Draw the page again straight from the server (pages always ask the server after showing saved copies).
     window.dispatchEvent(new CustomEvent('scrappy:refresh', { detail: sec }));
-    await route({ keepScroll: true });
+    // From Settings there's nothing on screen to redraw: the tab asks its server again when opened.
+    if (!(location.hash || '').startsWith('#/settings')) await route({ keepScroll: true });
     lastRefresh[sec] = Date.now();
     if (!quietToast) toast(`${SECTIONS[sec].name} is up to date${covers ? ` · ${covers} new ${covers === 1 ? 'picture' : 'pictures'}` : ''}`);
-  } catch (e) { toast(String(e), true); }
-  finally { scanning = false; refreshBtn.classList.remove('scanning'); }
+    return covers || 0;
+  } catch (e) { toast(String(e), true); return 0; }
+  finally { setScanning(''); }
 }
 async function deepScan(sec = curSection()) {
   if (scanning) return;
   const S = SECTIONS[sec];
-  scanning = true; refreshBtn.classList.add('scanning'); refMenu.hidden = true;
+  setScanning(sec); refMenu.hidden = true;
   toast(`Asking ${S.server} to scan for new files…`);
   const started = Date.now(), until = started + 15 * 60 * 1000;
   try {
@@ -347,8 +356,31 @@ async function deepScan(sec = curSection()) {
     toast(`${S.server} scan finished · ${S.name} is up to date`);
   } catch (e) {
     toast(`${S.server} scan didn't start: ${String(e).replace(/^Error:\s*/, '')}`, true);
-  } finally { scanning = false; refreshBtn.classList.remove('scanning'); }
+  } finally { setScanning(''); }
 }
+// Quick Scan every signed-in tab, one after another (Settings > Look & feel, "All three").
+async function quickScanAll() {
+  if (scanning || allRun) return;
+  const srv = session?.servers || {};
+  const secs = [['home', 'emby'], ['music', 'navidrome'], ['audiobooks', 'audiobookshelf']].filter(([, k]) => srv[k]?.signedIn).map(([s]) => s);
+  let covers = 0;
+  allRun = true;
+  try { for (const sec of secs) covers += await quickScan(sec, true); }
+  finally { allRun = false; scanState(); }
+  if (secs.length) toast(`Everything is up to date${covers ? ` · ${covers} new ${covers === 1 ? 'picture' : 'pictures'}` : ''}`);
+}
+window.addEventListener('scrappy:scan', async (e) => {
+  const { sec, deep } = e.detail || {};
+  if (allRun) return;
+  if (sec === 'all') quickScanAll();
+  else if (SECTIONS[sec]) (deep ? deepScan : quickScan)(sec);
+});
+// Settings asks for the current state (and which servers allow a Deep Scan) when it opens.
+window.addEventListener('scrappy:scanask', async (e) => {
+  scanState();
+  const secs = (e.detail || []).filter((s) => SECTIONS[s] && !(s in adminCache));
+  if (secs.length) { await Promise.all(secs.map(isAdmin)); scanState(); }
+});
 const ago = (t) => { if (!t) return 'not yet this session'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m === 1 ? '1 min ago' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
 async function openRefMenu() {
   const sec = curSection(), S = SECTIONS[sec];
