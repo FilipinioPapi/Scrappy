@@ -9,7 +9,8 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ### Preview 58 · Dec 6
 **General**
-- Fixed: the Bubble mini player's cover sat off to the left, so the progress ring looked lopsided. The cover is now centred inside the ring
+- The floating mini player now always starts as a slim Pill when music or a book plays on Movies & TV. The Pill is the same rounded rectangle as the full player, with the cover, a scrolling title, previous, play/pause, next and heart (speed for audiobooks), plus the up arrow to open the full player. A thin red line shows how far through you are
+- Removed the Bubble and Side tab styles, and the Mini player section in Settings › Look & feel that picked between them
 
 <sub>includes: floating mini player</sub>
 
