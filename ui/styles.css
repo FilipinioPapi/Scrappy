@@ -3730,12 +3730,15 @@ html.calm .tp-t.mq .mq-in { animation: none; }
 /* Keep the bottom of long pages clear of it. */
 body.has-fp:not(.tab-music) #view { padding-bottom: 96px; }
 
-/* Minimized: the Pill (approved Dec 6): same rounded rectangle as the full player, slimmer */
-.fp.min { height: 52px; padding: 0 6px; overflow: hidden; }
-.fp.min .tp-sk, .fp.min .tp-vol, .fp.min #tpShuf, .fp.min #tpRep, .fp.min .fp-ctl { display: none; }
+/* Minimized: the Pill (approved Dec 6): same rounded rectangle as the full player, slimmer.
+   Cover, scrolling title, back / play / next, the up arrow, and a seek bar along the bottom. */
+.fp.min { height: 58px; padding: 0 6px 6px; }
+.fp.min .tp-v, .fp.min .fp-ctl, .fp.min .tp-sk span { display: none; }
 .fp.min .tp-cv { width: 40px; height: 40px; }
-.fp.min .tp-mid { width: 250px; }
-.fp.min .tp-v { padding-left: 0; border-left: 0; }
-.fp.min .tp-v .tb-spd { margin-bottom: 0; }
-.fp.min .fp-up { display: grid; width: 30px; height: 30px; border-left: 1px solid rgba(255,255,255,.07); border-radius: 0 8px 8px 0; }
-.fp.min::after { content: ''; position: absolute; left: 12px; bottom: 0; height: 2px; width: calc((100% - 24px) * var(--p, 0)); background: var(--red); border-radius: 1px; }
+.fp.min .tp-mid { width: 220px; }
+.fp.min .tp-sk { position: absolute; left: 12px; right: 12px; bottom: 3px; }
+.fp.min .tp-sk .mseek { height: 10px; }
+.fp.min .tp-sk .mseek .track { height: 3px; transition: height .2s var(--ease); }
+.fp.min .tp-sk .mseek:hover .track, .fp.min .tp-sk .mseek.drag .track { height: 5px; }
+.fp.min .tp-sk .mseek b { width: 11px; height: 11px; }
+.fp.min .fp-up { display: grid; width: 30px; height: 30px; }
