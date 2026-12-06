@@ -99,7 +99,8 @@ img { display: block; }
 /* New page: a quick fade and rise. */
 #view.entering > * { animation: viewIn .26s var(--ease-out); }
 /* Refreshing what's already on screen: no entrance animations. */
-#view.quiet *, #view.quiet *::before, #view.quiet *::after { animation: none !important; }
+/* Not the album record or the playing song's bars: those show the music is playing. */
+#view.quiet *:not(.vdisc, .eq i), #view.quiet *::before, #view.quiet *::after { animation: none !important; }
 /* ...except things the user just clicked, like switching season. */
 #view.quiet .live .episode { animation: rowIn .4s var(--spring) both !important; }
 #view.quiet .season-tab.active.live { animation: boing .5s var(--spring) !important; }
