@@ -7,7 +7,9 @@ import { booksView } from './books.js';
 import './music2.js';
 import './nowplaying.js';
 import { mountSearch, setSearchSession, searchPage } from './search.js';
-import { requestsPage, mountRequests } from './requests.js';
+// Requests are hidden for now (the top bar button became Watch party); the page still works at #/requests.
+import { requestsPage } from './requests.js';
+import { mountParty, partyPage } from './party.js';
 import './menu.js';
 import './topfit.js';
 import './updates.js';
@@ -55,7 +57,7 @@ async function refreshSession() {
   // Every tab always shows; a tab whose server isn't signed in offers a sign-in instead.
   document.querySelectorAll('.tabs a').forEach((a) => (a.classList.toggle('off', !sv[tabFor[a.dataset.tab]]?.signedIn)));
   const pill = document.querySelector('.tab-pill'); if (pill) pill.classList.remove('ready');
-  mountRequests(session).catch(() => {});
+  if (session?.servers?.emby?.signedIn) mountParty().catch(() => {});
 }
 const escapeText = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -211,12 +213,12 @@ async function route(opts = {}) {
   document.body.classList.toggle('tab-music', audioTab);
   // Stats act as their own section: no side bars, no bottom bar, no tab lit up.
   // Requests act the same way.
-  document.body.classList.toggle('tab-stats', !!statsKind || name === 'requests' || name === 'settings');
+  document.body.classList.toggle('tab-stats', !!statsKind || name === 'requests' || name === 'settings' || name === 'party');
   document.getElementById('userBtn')?.classList.toggle('on', name === 'settings');
   // Remember the tab for "Start on: Last used".
   if (['home', 'music', 'audiobooks'].includes(name) && !arg) setPref('lastTab', '#/' + name);
   document.querySelectorAll('.tabs a').forEach((a) =>
-    a.classList.toggle('active', !statsKind && name !== 'requests' && name !== 'settings' && a.dataset.tab === (['music', 'audiobooks'].includes(name) ? name : 'home')));
+    a.classList.toggle('active', !statsKind && name !== 'requests' && name !== 'settings' && name !== 'party' && a.dataset.tab === (['music', 'audiobooks'].includes(name) ? name : 'home')));
   moveTabPill();
 
   if (!opts.keepScroll && !statsSwitch) holdOldPage();
@@ -251,6 +253,7 @@ async function route(opts = {}) {
     case 'genres': return genresView(tvShell(viewEl), ctx);
     case 'favorites': return favoritesView(tvShell(viewEl), ctx);
     case 'search': return searchPage(viewEl, ctx);
+    case 'party': return partyPage(viewEl, ctx, id);
     case 'requests': return requestsPage(viewEl, ctx, (arg || '').split('?')[0], arg2 ? decodeURIComponent(arg2.split('?')[0]) : '');
     case 'music': return musicView(viewEl, ctx);
     case 'audiobooks': return booksView(viewEl, ctx);

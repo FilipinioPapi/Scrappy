@@ -752,6 +752,7 @@ async function hideOverlay() {
 // opts: { fromStart, startSecs, keepItem }
 export async function startPlayback(id, opts = {}) {
   if (S.starting) return;
+  if (S.party) { toast('Leave the watch party first.'); return; }
   S.starting = true;
   window.dispatchEvent(new CustomEvent('video:start'));
   S.embedded = ls.get('playerMode', 'embedded') !== 'window';
@@ -935,6 +936,18 @@ onPref('subScale', (v) => { S.subScale = v; if (S.open) setProp('sub-scale', v);
 onPref('quality', (v) => { S.quality = v; });
 
 listen('player-loaded', ({ payload }) => {
+  if (S.party) {
+    // A watch party: the party page draws everything; only the usual sound and subtitle picks happen here.
+    S.buffering = false;
+    applyPrefs();
+    setProp('volume', S.volume);
+    setProp('sub-scale', S.subScale);
+    pickTracks();
+    holdSubs();
+    clearTimeout(S.pickTimer); S.pickTimer = setTimeout(() => { pickTracks(); stopPicking(); holdSubs(); }, 10000);
+    window.dispatchEvent(new CustomEvent('party:loaded', { detail: payload }));
+    return;
+  }
   loadPreviews(payload?.itemId);
   S.frameSeen = false;
   updateVideoOn();
@@ -954,6 +967,7 @@ listen('player-loaded', ({ payload }) => {
 });
 
 listen('player-ended', ({ payload }) => {
+  if (S.party) { window.dispatchEvent(new CustomEvent('party:ended', { detail: payload })); return; }
   if (payload.error) {
     toast(payload.error, true, 8000);
     exitPlayer();
@@ -969,6 +983,7 @@ listen('player-ended', ({ payload }) => {
 });
 
 listen('player-closed', () => {
+  if (S.party) { window.dispatchEvent(new Event('party:closed')); return; }
   if (S.starting) return;
   if (S.open) hideOverlay();
   else window.dispatchEvent(new Event('scrappy:refresh'));
@@ -1326,3 +1341,59 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 drawButtons();
+
+// ---------- Watch parties ----------
+// party.js draws the party screen and keeps the video in step with everyone; it plays through this
+// same mpv, and borrows this player's sound and subtitle picks (each show's own default subtitles,
+// your own pick for that show) so a party video starts the way any other video does.
+export const party = {
+  async load(id, startSecs) {
+    S.party = true;
+    if (S.open) await exitPlayer();
+    S.item = null; S.next = null; S.queue = null; S.intro = null; S.credits = null;
+    S.tracks = []; S.aid = null; S.sid = null; S.prefsApplied = true;
+    S.defaults = undefined; S.playMethod = ''; S.pick = { audio: true, sub: true }; S.wantAid = null; S.subTarget = null;
+    clearTimeout(S.pickTimer);
+    const res = await api.play(id, { embedded: true, startSecs: Math.max(0, startSecs || 0), maxBitrate: S.quality ? Number(S.quality) : null });
+    S.item = res.item; S.defaults = res.defaults || null; S.playMethod = res.playMethod || '';
+    pickTracks();
+    return res;
+  },
+  async end() {
+    if (!S.party) return;
+    clearTimeout(S.pickTimer);
+    await invoke('player_set', { name: 'speed', value: '1' }).catch(() => {});
+    await invoke('player_set', { name: 'keep-open', value: 'no' }).catch(() => {});
+    await invoke('stop_playback').catch(() => {});
+    S.party = false; S.item = null; S.tracks = [];
+  },
+  active: () => !!S.party,
+  tracks: () => ({
+    audio: S.tracks.filter((t) => t.type === 'audio').map((t) => ({ id: t.id, label: trackLabel(t) })),
+    subs: S.tracks.filter((t) => t.type === 'sub').map((t) => ({ id: t.id, label: trackLabel(t) })),
+    aid: S.aid, sid: S.sid,
+  }),
+  setAudio(v) {
+    if (S.pick) S.pick.audio = false;
+    S.wantAid = null;
+    setProp('aid', v);
+    saveTrackPrefs({ audio: trackRef(S.tracks.find((t) => String(t.id) === String(v))) });
+  },
+  setSub(v) {
+    letGoOfSubs();
+    setProp('sid', v);
+    saveTrackPrefs({ sub: v === 'no' ? 'off' : trackRef(S.tracks.find((t) => String(t.id) === String(v))) });
+  },
+  toggleSubs: () => toggleSubs(),
+  subsOn: () => S.sid != null,
+  volume: () => ({ volume: S.volume, muted: S.muted, max: volMax() }),
+  setVolume(v) {
+    S.volume = Math.max(0, Math.min(volMax(), Math.round(v)));
+    ls.set('volume', S.volume);
+    setProp('volume', S.volume);
+    if (S.muted) setProp('mute', 'no');
+  },
+  toggleMute: () => setProp('mute', S.muted ? 'no' : 'yes'),
+  subScale: () => S.subScale,
+  setSubScale(v) { S.subScale = v; ls.set('subScale', v); setProp('sub-scale', v); },
+};
