@@ -7,6 +7,13 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 58 · Dec 6
+**Music**
+- Fixed: the record on an album page sometimes stayed still while the album was playing. It happened on albums that had changed since you last opened them (for example after playing them somewhere else), because Scrappy's quiet page refresh was switching off the spin. The record now always spins while its album plays
+- Fixed: the same bug froze the little bouncing bars next to the song that's playing
+
+<sub>includes: Music album page</sub>
+
 ### Preview 57 · Dec 6
 **General**
 - The refresh button is gone from the top bar by default, to make room. Turn it back on in Settings › Look & feel › "Refresh button in the top bar" (it works the same as before: click for a Quick Scan, right-click for a Deep Scan)
