@@ -7,6 +7,13 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 59 · Dec 6
+**Music**
+- Fixed: the record on an album page sometimes stayed still while the album was playing. It happened on albums that had changed since you last opened them (for example after playing them somewhere else), because Scrappy's quiet page refresh was switching off the spin. The record now always spins while its album plays
+- Fixed: the same bug froze the little bouncing bars next to the song that's playing
+
+<sub>includes: Music album page</sub>
+
 ### Preview 58 · Dec 6
 **General**
 - The floating mini player now always starts as a slim Pill when music or a book plays on Movies & TV. The Pill is the same rounded rectangle as the full player, with the cover, a scrolling title, back, play/pause and next, plus the up arrow to open the full player. A thin red line along the bottom shows how far through you are
