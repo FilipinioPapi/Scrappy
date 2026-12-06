@@ -3741,7 +3741,8 @@ body.has-fp:not(.tab-music) #view { padding-bottom: 96px; }
 /* Minimized: Bubble (cover with a progress ring; hover for play/pause) */
 .fp.min.s-bubble { width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 0; justify-content: center; background: conic-gradient(var(--red) calc(var(--p, 0) * 360deg), rgba(255,255,255,.18) 0); }
 .fp.min.s-bubble .tp-v, .fp.min.s-bubble .tp-sk, .fp.min.s-bubble .fp-ctl, .fp.min.s-bubble .tp-txt, .fp.min.s-bubble .tp-r1 .gb { display: none; }
-.fp.min.s-bubble .tp-mid { width: 0; }
+.fp.min.s-bubble .tp { gap: 0; }
+.fp.min.s-bubble .tp-mid { width: 0; min-width: 0; margin: 0; }
 .fp.min.s-bubble .tp-cv { width: 56px; height: 56px; border-radius: 50%; }
 .fp.min.s-bubble .tp-cv .go { display: none; }
 .fp.min.s-bubble .tp-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 28px; height: 28px; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .2s; }

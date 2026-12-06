@@ -7,6 +7,12 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 58 · Dec 6
+**General**
+- Fixed: the Bubble mini player's cover sat off to the left, so the progress ring looked lopsided. The cover is now centred inside the ring
+
+<sub>includes: floating mini player</sub>
+
 ### Preview 57 · Dec 6
 **General**
 - The refresh button is gone from the top bar by default, to make room. Turn it back on in Settings › Look & feel › "Refresh button in the top bar" (it works the same as before: click for a Quick Scan, right-click for a Deep Scan)
