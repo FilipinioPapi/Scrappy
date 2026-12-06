@@ -37,6 +37,12 @@ pub struct Config {
     pub abs_token: String,
     /// Request service address; empty = the Emby address + /requests.
     pub requests_url: String,
+    // Watch parties (watch.jjsnas.xyz). Only the site's own login for this app, never a Discord token.
+    pub wp_site: String,
+    pub wp_sid: String,
+    pub wp_user_id: String,
+    pub wp_user_name: String,
+    pub wp_avatar: String,
 }
 
 impl Config {

@@ -8,6 +8,7 @@ mod updates;
 mod appset;
 #[cfg(windows)]
 mod thumbbar;
+mod watchparty;
 
 use emby::Config;
 use serde_json::{json, Value};
@@ -1512,7 +1513,13 @@ async fn upgrade_to_https(handle: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         // Only one Scrappy at a time: starting it again brings the open window to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| appset::show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // An "Open in Scrappy" watch party link opened while Scrappy is already running.
+            if let Some(token) = watchparty::token_in(&args) {
+                watchparty::got_link(app, token);
+            }
+            appset::show_main(app)
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Ready::default())
         .register_asynchronous_uri_scheme_protocol("img", |ctx, request, responder| {
@@ -1524,6 +1531,11 @@ pub fn run() {
         })
         .setup(|app| {
             let _ = emby::APP_VERSION.set(app.package_info().version.to_string());
+            // scrappy:// links (Discord's "Open in Scrappy") open this Scrappy; Scrappy may have been started by one.
+            watchparty::register_scheme();
+            if let Some(token) = watchparty::token_in(&std::env::args().collect::<Vec<_>>()) {
+                watchparty::got_link(app.handle(), token);
+            }
             // Buttons, progress and cover for the taskbar preview (Windows).
             #[cfg(windows)]
             if let Some(hwnd) = main_hwnd(app.handle()) {
@@ -1742,6 +1754,12 @@ pub fn run() {
             thumb_icon_size,
             thumb_icons,
             thumb_cover,
+            watchparty::wp_session,
+            watchparty::wp_login,
+            watchparty::wp_login_cancel,
+            watchparty::wp_logout,
+            watchparty::wp_api,
+            watchparty::wp_take_link,
             clear_cache,
             appset::set_close_to_tray,
             appset::autostart_get,

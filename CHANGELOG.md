@@ -7,6 +7,17 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 56 · Dec 6
+**Watch parties (new)**
+- New: a Watch party button in the top bar, where Requests used to be (Requests is hidden for now). A small red dot shows when a party is on right now
+- New: the Watch party screen. Start a party from a search or from Continue watching, pick the Discord channel for the invite, and choose whether only you can pause and skip. Join any live party from your Discord servers, or type a party code
+- New: the party itself looks like the Watch Party website's room: the video, shared play, pause and skips, Pause just me and Catch up, who's watching and whether they're in sync, chat with activity, your 5 reaction buttons, the host menu, intermissions, next episode and double feature, theater mode and full screen
+- Everyone watches in Scrappy's own player from their own Emby account, kept in step with the room (the same rules as the website). Your usual subtitle picks apply
+- Log in with Discord once (your browser opens for it; Scrappy never sees your Discord password). The "Open in Scrappy" button on Discord party cards opens the party straight in Scrappy
+- Needs the matching Watch Party site update before it works
+
+<sub>includes: Watch parties, top bar</sub>
+
 ### Preview 55 · Dec 5
 **Music**
 - New: the Albums page sorts four ways: Artist, Album title, Release date (newest year first) and Newest (recently added). Scrappy remembers the one you picked
