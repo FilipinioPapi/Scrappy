@@ -10,8 +10,8 @@ const CHEV = { min: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>' 
 const host = document.createElement('div');
 host.id = 'fplayer'; host.className = 'fp off';
 host.innerHTML = `<div class="fp-ctl">
-    <button type="button" class="gb fp-min" title="Minimize player" aria-label="Minimize player">${svg(CHEV.min)}</button>
     <button type="button" class="gb fp-x" title="Close player" aria-label="Close player">${svg('<path d="M6 6l12 12M18 6 6 18"/>', 13)}</button>
+    <button type="button" class="gb fp-min" title="Minimize player" aria-label="Minimize player">${svg(CHEV.min)}</button>
   </div>
   <button type="button" class="gb fp-up" title="Show the full player" aria-label="Show the full player">${svg(CHEV.up, 16)}</button>`;
 document.body.appendChild(host);
