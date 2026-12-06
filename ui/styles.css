@@ -1271,7 +1271,7 @@ body.has-mbar.tab-music .mpanel { bottom: var(--mbar); }
 .rail button.off { opacity: .3; pointer-events: none; }
 .disc { font-size: 12px; font-weight: 800; letter-spacing: 1.6px; color: var(--muted); margin: 18px 12px 4px; text-transform: uppercase; }
 /* Mini rows (Albums page) */
-.srow.mini { grid-template-columns: 18px 32px minmax(0, 1fr) 44px 32px; min-height: 36px; gap: 8px; border-radius: 6px; border-bottom: 1px solid rgba(58,37,38,.5); }
+.srow.mini { position: relative; grid-template-columns: 28px 32px minmax(0, 1fr) 44px 32px; min-height: 36px; gap: 8px; border-radius: 6px; border-bottom: 1px solid rgba(58,37,38,.5); }
 .srow.mini .c-t { font-size: 14px; font-weight: 500; }
 .srow.mini .c-n { height: 28px; font-size: 13px; }
 .srow.mini .rowplay { width: 28px; height: 28px; }
@@ -3387,3 +3387,30 @@ html.minimized *, html.minimized *::before, html.minimized *::after { animation-
 #view [data-row] > .section:not(.genre-section), .genre-row { content-visibility: auto; contain-intrinsic-size: auto 372px; }
 #view [data-row="resume"] > .section, #view [data-row="nextup"] > .section { contain-intrinsic-size: auto 285px; }
 .season-tabs[hidden] { display: none; }
+
+/* Albums page: sort picker, A-Z sections + jump rail, hearts on every song */
+.asort { display: flex; align-items: center; gap: 10px; }
+.asort-l { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.lsec.asec { font-size: 30px; line-height: 1; padding: 14px 0; margin: 46px 0 22px; border-bottom: 1px solid #2A1C1D; display: flex; align-items: baseline; gap: 12px; }
+.lsec.asec span { font-family: Inter, sans-serif; font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .3px; }
+.lsec.asec.flash { animation: asecFlash 1.4s var(--ease); }
+/* (46px top margin cancels the album blocks' -46px bottom margin, so headings never overlap them) */
+#aList > .asec:first-child { margin-top: 0; }
+@keyframes asecFlash { 0%, 35% { color: #fff; text-shadow: 0 0 18px rgba(236,40,46,.9); } }
+#aRail button.on { color: #fff; background: var(--red); border-radius: 5px; }
+#aRail button.on:hover { transform: none; }
+.azbig { position: fixed; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 24px; background: rgba(30,20,21,.92); border: 1px solid var(--line);
+  display: grid; place-items: center; font-family: var(--display); font-size: 68px; color: var(--red); z-index: 40; pointer-events: none; box-shadow: 0 20px 50px rgba(0,0,0,.6); opacity: 0; visibility: hidden; }
+.azbig.show { visibility: visible; animation: azBig .85s var(--ease) forwards; }
+@keyframes azBig { 0% { opacity: 0; transform: scale(.85); } 18% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.04); } }
+.srow.mini .c-f .gb { width: 26px; height: 26px; }
+.srow.mini .c-f svg { width: 15px; height: 15px; }
+.sfav.pop svg { animation: heartPop .45s cubic-bezier(.34,1.56,.64,1); }
+@keyframes heartPop { 0% { transform: scale(.6); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.fbub { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 11px; border-radius: 9px;
+  background: rgba(30,20,21,.97); border: 1px solid var(--line); box-shadow: 0 12px 26px rgba(0,0,0,.6); font-size: 12.5px; font-weight: 700; white-space: nowrap; animation: fbubIn .26s var(--ease); transition: opacity .25s; }
+.fbub::before { content: ''; position: absolute; left: -5px; top: 50%; width: 8px; height: 8px; background: rgba(30,20,21,.97); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateY(-50%) rotate(45deg); }
+.fbub button { all: unset; cursor: pointer; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.08); color: var(--text); font-size: 12px; }
+.fbub button:hover { background: rgba(255,255,255,.14); }
+.fbub.out { opacity: 0; }
+@keyframes fbubIn { from { opacity: 0; transform: translate(-6px, -50%) scale(.96); } }
