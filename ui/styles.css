@@ -3739,3 +3739,5 @@ body.has-fp:not(.tab-music) #view { padding-bottom: 96px; }
 .fp.min .tp-mid { width: 220px; }
 .fp.min .fp-up { display: grid; width: 30px; height: 30px; }
 .fp.min::after { content: ''; position: absolute; left: 12px; bottom: 0; height: 2px; width: calc((100% - 24px) * var(--p, 0)); background: var(--red); border-radius: 1px; }
+/* Hidden while a video is playing in Scrappy's player; slides back in when you leave the player. */
+html.playing .fp:not(.off) { opacity: 0; transform: translateY(26px) scale(.94); filter: blur(4px); pointer-events: none; transition-delay: 0s; }
