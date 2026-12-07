@@ -11,7 +11,10 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 **General**
 - Fixed: the floating mini player stayed on screen on top of a film or episode. It now hides as soon as a video starts and slides back in when you leave the player
 
-<sub>includes: floating mini player</sub>
+**Movies & TV**
+- Fixed (second try): video no longer speeds up or crawls, and the sound stays in sync, after you drag Scrappy between monitors with different refresh rates (like 360 Hz and 144 Hz). Preview 54's fix asked the player to re-check the screen, which wasn't enough. The player now keeps the picture locked to the sound instead of to the screen's refresh rate, so the two can't drift apart whatever monitor it's on
+
+<sub>includes: floating mini player, Movies & TV player</sub>
 
 ### Preview 59 · Dec 6
 **Music**

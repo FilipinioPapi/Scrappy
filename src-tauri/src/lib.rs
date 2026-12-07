@@ -638,11 +638,11 @@ fn ensure_player(app: &AppHandle, embedded: bool) -> Result<mpv::Player, String>
         ("force-window", "yes".into()),
         ("hwdec", "auto-safe".into()),
         ("vo", "gpu".into()),
-        // Smooth motion: match the video to the screen's refresh rate and blend
-        // frames, so 24fps films don't judder on 60/120/144Hz screens.
-        ("video-sync", "display-resample".into()),
-        ("interpolation", "yes".into()),
-        ("tscale", "oversample".into()),
+        // Video follows the sound's clock. "display-resample" (time video to the screen's
+        // refresh rate) made video race ahead of the sound or crawl after Scrappy was dragged
+        // between monitors with different refresh rates (360 Hz and 144 Hz), so it's off:
+        // with audio sync, picture and sound can't drift apart whatever the screen does.
+        ("video-sync", "audio".into()),
         // Arrow-key skips land exactly where you asked, not on the nearest keyframe.
         ("hr-seek", "yes".into()),
         ("sub-auto", "fuzzy".into()),
@@ -678,6 +678,13 @@ fn ensure_player(app: &AppHandle, embedded: bool) -> Result<mpv::Player, String>
         on_mpv_event(&app2, id, &last_emit, &last_cache, ev)
     })?;
     *state.player.lock().unwrap() = Some((id, embedded, player.clone()));
+    // Embedded, the video follows Scrappy's window: start with that monitor's refresh rate.
+    #[cfg(windows)]
+    if embedded {
+        if let Some(hwnd) = main_hwnd(app) {
+            set_display_fps(&player, monitor_hz(hwnd));
+        }
+    }
     Ok(player)
 }
 
@@ -1074,11 +1081,12 @@ fn thumb_cover(app: AppHandle, cover: Option<ThumbCover>) {
     }
 }
 
-/// The video player draws in a child window inside Scrappy's window, and mpv only checks the
-/// screen's refresh rate when its own window moves. Dragging Scrappy to another monitor moves
-/// the parent, not the child, so mpv kept timing frames for the old screen (a 144 Hz rate on a
-/// 60 Hz screen made video race ahead of the sound). When the window lands on a different
-/// monitor, tell mpv's window the displays changed so it measures the new screen again.
+/// The video player draws in a child window inside Scrappy's window. mpv only re-reads the
+/// screen's refresh rate when its own window moves, and dragging Scrappy to another monitor moves
+/// the parent, not the child, so mpv kept timing frames for the old screen (video raced ahead of
+/// the sound on the slower screen, or crawled on the faster one). So Scrappy measures the
+/// monitor's refresh rate itself and hands it to mpv (override-display-fps): when the player
+/// starts, and whenever the window lands on a different monitor.
 #[cfg(windows)]
 fn recheck_video_refresh(app: &AppHandle) {
     use std::sync::atomic::{AtomicIsize, Ordering};
@@ -1095,15 +1103,91 @@ fn recheck_video_refresh(app: &AppHandle) {
         return;
     }
     // Only the embedded player lives inside Scrappy's window; the pop-out player has its own.
-    let embedded = app.state::<AppState>().player.lock().unwrap().as_ref().map(|(_, e, p)| *e && p.alive()).unwrap_or(false);
-    if !embedded {
-        return;
-    }
+    let player = app
+        .state::<AppState>()
+        .player
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|(_, e, p)| *e && p.alive())
+        .map(|(_, _, p)| p.clone());
+    let Some(player) = player else { return };
+    set_display_fps(&player, monitor_hz(hwnd));
+    // Also tell mpv's own window the displays changed (it re-reads its colour profile and DPI).
     if let Ok(child) = unsafe { FindWindowExW(Some(parent), None, w!("mpv"), None) } {
         unsafe {
             let _ = PostMessageW(Some(child), WM_DISPLAYCHANGE, WPARAM(0), LPARAM(0));
         }
     }
+}
+
+/// Tell mpv the screen's refresh rate (0 = let mpv work it out).
+#[cfg(windows)]
+fn set_display_fps(player: &mpv::Player, hz: Option<f64>) {
+    let v = format!("{:.6}", hz.unwrap_or(0.0));
+    if player.set_property("override-display-fps", &v).is_err() {
+        // Older mpv builds call it display-fps.
+        let _ = player.set_property("display-fps", &v);
+    }
+}
+
+/// Refresh rate (Hz) of the monitor showing `hwnd`, as Windows reports it.
+#[cfg(windows)]
+fn monitor_hz(hwnd: i64) -> Option<f64> {
+    use windows::Win32::Devices::Display::{
+        DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+        DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+    };
+    use windows::Win32::Foundation::{ERROR_SUCCESS, HWND};
+    use windows::Win32::Graphics::Gdi::{
+        EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromWindow, DEVMODEW, ENUM_CURRENT_SETTINGS, MONITORINFO, MONITORINFOEXW,
+        MONITOR_DEFAULTTONEAREST,
+    };
+    let parent = HWND(hwnd as isize as *mut core::ffi::c_void);
+    let mon = unsafe { MonitorFromWindow(parent, MONITOR_DEFAULTTONEAREST) };
+    let mut mi = MONITORINFOEXW::default();
+    mi.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    if !unsafe { GetMonitorInfoW(mon, &mut mi as *mut MONITORINFOEXW as *mut MONITORINFO) }.as_bool() {
+        return None;
+    }
+    let dev = mi.szDevice;
+    let dev_len = dev.iter().position(|&c| c == 0).unwrap_or(dev.len());
+    // Exact rate (e.g. 59.94) from the display configuration, like mpv itself uses.
+    unsafe {
+        let (mut np, mut nm) = (0u32, 0u32);
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm) == ERROR_SUCCESS {
+            let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
+            let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
+            if QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut np, paths.as_mut_ptr(), &mut nm, modes.as_mut_ptr(), None) == ERROR_SUCCESS {
+                for p in &paths[..np as usize] {
+                    let mut name = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
+                    name.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+                    name.header.size = std::mem::size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
+                    name.header.adapterId = p.sourceInfo.adapterId;
+                    name.header.id = p.sourceInfo.id;
+                    if DisplayConfigGetDeviceInfo(&mut name.header) != 0 {
+                        continue;
+                    }
+                    let n = name.viewGdiDeviceName;
+                    let n_len = n.iter().position(|&c| c == 0).unwrap_or(n.len());
+                    if n[..n_len] == dev[..dev_len] {
+                        let r = p.targetInfo.refreshRate;
+                        if r.Numerator > 0 && r.Denominator > 0 {
+                            return Some(r.Numerator as f64 / r.Denominator as f64);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Fallback: whole-number rate from the display settings.
+    let mut dm = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+    if unsafe { EnumDisplaySettingsW(windows::core::PCWSTR(dev.as_ptr()), ENUM_CURRENT_SETTINGS, &mut dm) }.as_bool()
+        && dm.dmDisplayFrequency > 1
+    {
+        return Some(dm.dmDisplayFrequency as f64);
+    }
+    None
 }
 
 #[tauri::command]
