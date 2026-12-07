@@ -7,6 +7,12 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 60 · Dec 6
+**Movies & TV**
+- Fixed (second try): video no longer speeds up or crawls, and the sound stays in sync, after you drag Scrappy between monitors with different refresh rates (like 360 Hz and 144 Hz). Preview 54's fix asked the player to re-check the screen, which wasn't enough. Now Scrappy measures the monitor's refresh rate itself and tells the player directly, when a video starts and every time the window moves to another monitor
+
+<sub>includes: Movies & TV player</sub>
+
 ### Preview 59 · Dec 6
 **Music**
 - Fixed: the record on an album page sometimes stayed still while the album was playing. It happened on albums that had changed since you last opened them (for example after playing them somewhere else), because Scrappy's quiet page refresh was switching off the spin. The record now always spins while its album plays
