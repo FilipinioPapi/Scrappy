@@ -638,11 +638,11 @@ fn ensure_player(app: &AppHandle, embedded: bool) -> Result<mpv::Player, String>
         ("force-window", "yes".into()),
         ("hwdec", "auto-safe".into()),
         ("vo", "gpu".into()),
-        // Smooth motion: match the video to the screen's refresh rate and blend
-        // frames, so 24fps films don't judder on 60/120/144Hz screens.
-        ("video-sync", "display-resample".into()),
-        ("interpolation", "yes".into()),
-        ("tscale", "oversample".into()),
+        // Video follows the sound's clock. "display-resample" (time video to the screen's
+        // refresh rate) made video race ahead of the sound or crawl after Scrappy was dragged
+        // between monitors with different refresh rates (360 Hz and 144 Hz), so it's off:
+        // with audio sync, picture and sound can't drift apart whatever the screen does.
+        ("video-sync", "audio".into()),
         // Arrow-key skips land exactly where you asked, not on the nearest keyframe.
         ("hr-seek", "yes".into()),
         ("sub-auto", "fuzzy".into()),

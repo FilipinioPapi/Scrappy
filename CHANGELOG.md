@@ -9,7 +9,7 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ### Preview 60 · Dec 6
 **Movies & TV**
-- Fixed (second try): video no longer speeds up or crawls, and the sound stays in sync, after you drag Scrappy between monitors with different refresh rates (like 360 Hz and 144 Hz). Preview 54's fix asked the player to re-check the screen, which wasn't enough. Now Scrappy measures the monitor's refresh rate itself and tells the player directly, when a video starts and every time the window moves to another monitor
+- Fixed (second try): video no longer speeds up or crawls, and the sound stays in sync, after you drag Scrappy between monitors with different refresh rates (like 360 Hz and 144 Hz). Preview 54's fix asked the player to re-check the screen, which wasn't enough. The player now keeps the picture locked to the sound instead of to the screen's refresh rate, so the two can't drift apart whatever monitor it's on
 
 <sub>includes: Movies & TV player</sub>
 
