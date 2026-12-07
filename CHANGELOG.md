@@ -7,6 +7,12 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 60 · Dec 7
+**General**
+- Fixed: the floating mini player stayed on screen on top of a film or episode. It now hides as soon as a video starts and slides back in when you leave the player
+
+<sub>includes: floating mini player</sub>
+
 ### Preview 59 · Dec 6
 **Music**
 - Fixed: the record on an album page sometimes stayed still while the album was playing. It happened on albums that had changed since you last opened them (for example after playing them somewhere else), because Scrappy's quiet page refresh was switching off the spin. The record now always spins while its album plays
