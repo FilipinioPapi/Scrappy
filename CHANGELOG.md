@@ -7,6 +7,24 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Stable · Dec 6, 2026 (everything from Preview 51 to 60)
+**New**
+- Watch parties in Scrappy: a Watch party button in the top bar to start or join a party from your Discord servers, with shared play and pause, chat, reactions and the host menu, all in Scrappy's own player (needs the matching Watch Party site update). Requests is hidden from the top bar for now
+- A floating mini player in the bottom right of Movies & TV for music and audiobooks. It starts as a slim Pill, opens to the full player, and hides while a video plays
+- Albums page: four sorts, an A-Z letter strip and a heart on every song
+- A fuller taskbar preview for music and books, with the cover and a progress bar on the taskbar icon
+
+**Better**
+- The refresh button is hidden from the top bar by default. Quick and Deep Scans for each tab now live in Settings › Look & feel, with a switch to bring the button back
+- The window always fits above the taskbar, on any screen size or scaling
+
+**Fixed**
+- Video no longer speeds up, crawls or drifts out of sync with the sound when you move Scrappy between monitors with different refresh rates, or change a monitor's refresh rate
+- A playback speed picked for one show no longer carries over to the next title
+- The album record and the playing bars keep moving after a page quietly refreshes
+
+<sub>Built from the same code as Preview 60 · Preview-by-Preview details below</sub>
+
 ### Preview 60 · Dec 7
 **General**
 - Fixed: the floating mini player stayed on screen on top of a film or episode. It now hides as soon as a video starts and slides back in when you leave the player
