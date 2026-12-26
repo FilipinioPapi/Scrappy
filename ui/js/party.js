@@ -736,7 +736,7 @@ class Room {
         case 'track-list': this.drawTracks(); break;
       }
     }));
-    const onLoaded = () => { this.loaded = true; this.lastMove = Date.now(); this.drawTracks(); };
+    const onLoaded = () => { this.loaded = true; this.lastMove = Date.now(); this.drawTracks(); this.checkVideo(); };
     const onEnded = (e) => {
       const d = e.detail || {};
       if (d.error) { this.toast(`Your player stopped: ${d.error}`); this.loadedId = ''; this.loaded = false; setTimeout(() => this.state && !this.ended && !this.loadedId && this.loadVideo(), 3000); }
@@ -746,6 +746,22 @@ class Room {
     window.addEventListener('party:ended', onEnded);
     window.addEventListener('party:closed', onClosed);
     this.unlisten.push(() => { window.removeEventListener('party:loaded', onLoaded); window.removeEventListener('party:ended', onEnded); window.removeEventListener('party:closed', onClosed); });
+  }
+
+  // mpv only reports "vo-configured" when it changes. Scrappy keeps one mpv running between
+  // videos, so its picture window is usually already up when a party starts and that report never
+  // comes: the page then stayed solid over the video (black picture, sound playing). So ask mpv
+  // directly whether it is drawing.
+  async checkVideo() {
+    this.lastVoCheck = Date.now();
+    const [vo, pos] = await Promise.all([
+      invoke('player_get', { name: 'vo-configured' }).catch(() => null),
+      invoke('player_get', { name: 'time-pos' }).catch(() => null),
+    ]);
+    if (this.closed || !P.active()) return;
+    if (vo === true) this.mpv.vo = true;
+    if (typeof pos === 'number') { this.mpv.pos = pos; this.mpv.framed = true; }
+    this.videoOn();
   }
 
   // The page turns see-through over the stage only once mpv is really drawing (else the desktop shows through).
@@ -789,6 +805,8 @@ class Room {
     try {
       const m = this.mpv;
       if (this.loaded) { const p = await invoke('player_get', { name: 'time-pos' }).catch(() => null); if (typeof p === 'number') m.pos = p; }
+      // Not see-through yet: ask mpv itself about once a second (see checkVideo).
+      if (this.loaded && !document.documentElement.classList.contains('wp-video') && Date.now() - (this.lastVoCheck || 0) > 1000) this.checkVideo();
       const ready = this.loaded && m.pos != null && ((!m.cache && !m.seeking) || m.eof);
       if (ready !== this.lastReady) { this.lastReady = ready; this.send({ t: 'ready', v: ready }); }
       if (ready) this.hide('.wp-loading');
