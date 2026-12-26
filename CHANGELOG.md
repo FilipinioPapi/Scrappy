@@ -7,6 +7,12 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 61 · Dec 26
+**Watch parties**
+- Fixed: in a watch party the picture stayed black while the sound played. Scrappy waited for the player to say its picture was ready, but the player only says that once per session, so it never came if you had already watched anything. Scrappy now asks the player directly
+
+<sub>includes: Watch parties</sub>
+
 ### Stable · Dec 6, 2026 (everything from Preview 51 to 60)
 **New**
 - Watch parties in Scrappy: a Watch party button in the top bar to start or join a party from your Discord servers, with shared play and pause, chat, reactions and the host menu, all in Scrappy's own player (needs the matching Watch Party site update). Requests is hidden from the top bar for now
