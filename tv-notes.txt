@@ -1,5 +1,1 @@
-Movies & TV now run entirely in Scrappy's own code, with no web part: faster and much lighter on memory
-The player's Quality, Subtitle size and Picture shape open a list of choices
-The picture darkens a little while paused
-A show's page updates right after you watch an episode
-Music and Audiobooks are off the TV until their redesign
+Fixed: older shows saved as MPEG-4 (Xvid/DivX), like Family Ties, no longer turn into smeared colour blocks. Emby now converts them for the TV

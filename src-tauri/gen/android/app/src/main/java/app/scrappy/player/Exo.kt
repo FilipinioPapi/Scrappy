@@ -587,9 +587,13 @@ class Exo private constructor(private val activity: Activity) {
     val types = HashSet<String>()
     for (info in list.codecInfos) if (!info.isEncoder) info.supportedTypes.forEach { types.add(it.lowercase()) }
     val video = JSONArray()
+    // Never "mpeg4" (MPEG-4 Part 2: Xvid/DivX). TVs list a decoder for it, but Android only
+    // promises the basic version; the TCL's chip turns DivX-era tricks (quarter-pixel motion,
+    // global motion, packed B-frames) into smeared colour blocks (Family Ties, Dec 2026).
+    // Emby converts these to H.264 instead, which is cheap for old SD shows.
     mapOf(
       "h264" to "video/avc", "hevc" to "video/hevc", "vp9" to "video/x-vnd.on2.vp9", "av1" to "video/av01",
-      "mpeg2video" to "video/mpeg2", "vp8" to "video/x-vnd.on2.vp8", "mpeg4" to "video/mp4v-es"
+      "mpeg2video" to "video/mpeg2", "vp8" to "video/x-vnd.on2.vp8"
     ).forEach { (name, mime) -> if (types.contains(mime)) video.put(name) }
     val audio = JSONArray()
     // Media3 decodes these itself on any TV.
