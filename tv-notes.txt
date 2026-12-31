@@ -1,1 +1,1 @@
-Fixed: older shows saved as MPEG-4 (Xvid/DivX), like Family Ties, no longer turn into smeared colour blocks. Emby now converts them for the TV
+Fixed: old standard-definition shows like Family Ties no longer turn into smeared colour blocks right after the intro. Scrappy now decodes these small videos itself instead of the TV chip

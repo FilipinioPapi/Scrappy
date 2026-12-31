@@ -35,7 +35,7 @@ class PlayerCoreTest {
     var answers = HashMap<String, Any>()
 
     val eng = object : PlayerCore.Engine {
-      override fun open(url: String, start: Double, subs: JSONArray): Int {
+      override fun open(url: String, start: Double, subs: JSONArray, small: Boolean): Int {
         opened.add(Triple(url, start, JSONArray(subs.toString())))
         val n = st.getInt("seq") + 1
         st = JSONObject().put("seq", n).put("ready", 0).put("ended", false).put("pos", start).put("dur", 0.0).put("paused", false).put("buffering", true).put("speed", 1.0).put("tracks", JSONArray())

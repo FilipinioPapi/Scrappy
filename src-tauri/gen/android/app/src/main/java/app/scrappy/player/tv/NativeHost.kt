@@ -222,7 +222,7 @@ class NativeHost(private val act: Activity, private val root: FrameLayout) : Hos
     override fun details(): String = app.scrappy.player.PlayerLog.text()
     override fun log(msg: String) { Log.i(TAG, "player: $msg") }
   }, object : PlayerCore.Engine {
-    override fun open(url: String, start: Double, subs: JSONArray): Int = exo.open(url, start, subs)
+    override fun open(url: String, start: Double, subs: JSONArray, small: Boolean): Int = exo.open(url, start, subs, small)
     override fun control(what: String, a: JSONObject) = exo.control(what, a)
     override fun state(): JSONObject = exo.state()
     override fun caps(): JSONObject = exo.caps()

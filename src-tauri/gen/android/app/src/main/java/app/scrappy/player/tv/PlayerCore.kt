@@ -19,7 +19,7 @@ import java.util.Locale
 class PlayerCore(private val io: Io, private val eng: Engine) {
   interface Engine {
     /** Start a video; returns its number (state().seq). */
-    fun open(url: String, start: Double, subs: JSONArray): Int
+    fun open(url: String, start: Double, subs: JSONArray, small: Boolean): Int
     fun control(what: String, a: JSONObject = JSONObject())
     fun state(): JSONObject
     fun caps(): JSONObject
@@ -151,7 +151,7 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
           val subs = target.getJSONArray("subs")
           for (i in 0 until subs.length()) np.subs.put(subs.getJSONObject(i))
           now = np
-          seq = eng.open(target.getString("url"), if (ticks > 10_000_000L) ticks / 1e7 else 0.0, np.subs)
+          seq = eng.open(target.getString("url"), if (ticks > 10_000_000L) ticks / 1e7 else 0.0, np.subs, target.optBoolean("small"))
           item = it
           playMethod = np.method
           picks.key = str(it, "SeriesId").ifEmpty { str(it, "Id") }
@@ -228,7 +228,12 @@ class PlayerCore(private val io: Io, private val eng: Engine) {
     }
     val defaults = JSONObject().put("audio", describe("DefaultAudioStreamIndex", "Audio")).put("sub", describe("DefaultSubtitleStreamIndex", "Subtitle"))
       .put("subKnown", source.has("DefaultSubtitleStreamIndex"))
-    val out = JSONObject().put("subs", subs).put("sourceId", sourceId).put("sessionId", sessionId).put("defaults", defaults)
+    // Old standard-definition H.264 (DVD-era shows like Family Ties). The TV chip's H.264 decoder
+    // turns some of these into smeared colour blocks a minute in and only recovers after a skip;
+    // the player decodes them in software instead, which costs this TV very little at this size.
+    val vid = streams.firstOrNull { str(it, "Type") == "Video" }
+    val small = vid != null && str(vid, "Codec").lowercase() in setOf("h264", "avc") && vid.optInt("Width", 9999) <= 1024 && vid.optInt("Height", 9999) <= 576
+    val out = JSONObject().put("subs", subs).put("sourceId", sourceId).put("small", small).put("sessionId", sessionId).put("defaults", defaults)
     val direct = !capped && (source.optBoolean("SupportsDirectPlay") || source.optBoolean("SupportsDirectStream"))
     // Remote items (e.g. .strm files pointing to a URL) are played straight from their URL.
     if (direct && source.optBoolean("IsRemote") && str(source, "Protocol") == "Http" && str(source, "Path").isNotEmpty())

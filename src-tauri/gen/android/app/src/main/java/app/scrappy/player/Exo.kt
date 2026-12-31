@@ -186,6 +186,8 @@ class Exo private constructor(private val activity: Activity) {
   // on this TV, skipping while sound goes out untouched is what jams its sound system.
   private val passthrough get() = PlayerLog.passthrough
   private var builtPlain = true
+  // Set per video by open(): decode this one in software (see the codec choice in ensure()).
+  @Volatile private var softVideo = false
   private val ffmpegSound by lazy { androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable() }
   private val CHIP_SOUND = setOf(
     MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC, MimeTypes.AUDIO_AC4,
@@ -230,7 +232,9 @@ class Exo private constructor(private val activity: Activity) {
       .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
       .setMediaCodecSelector(MediaCodecSelector { mimeType, secure, tunneling ->
         val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
-        if (!mimeType.startsWith("audio/")) all
+        // Small H.264: the app's own (software) decoder first, the TV chip's only as a fallback.
+        if (mimeType == MimeTypes.VIDEO_H264 && softVideo) all.sortedBy { if (it.softwareOnly || it.name.startsWith("c2.android.") || it.name.startsWith("OMX.google.")) 0 else 1 }
+        else if (!mimeType.startsWith("audio/")) all
         // No chip decoder for these: untouched to the soundbar, or decoded in the app.
         else if (ffmpegSound && mimeType in CHIP_SOUND) emptyList()
         else all.sortedBy { if (it.softwareOnly || it.name.startsWith("c2.android.") || it.name.startsWith("OMX.google.")) 0 else 1 }
@@ -341,10 +345,12 @@ class Exo private constructor(private val activity: Activity) {
   }
 
   /** Start a video. `subs`: subtitle files that go in with it, each {url, title, lang}. Returns its number. */
-  fun open(url: String, start: Double, subs: JSONArray?): Int {
+  fun open(url: String, start: Double, subs: JSONArray?, small: Boolean = false): Int {
     run {
-      // The sound choice may have changed in Settings since the player was built.
-      player?.let { if (builtPlain != (plainSound || !passthrough)) drop(it) }
+      // The sound choice may have changed in Settings since the player was built, and a decoder
+      // already running would be kept for the next video, so switching decoder kind needs a fresh one.
+      player?.let { if (builtPlain != (plainSound || !passthrough) || softVideo != small) drop(it) }
+      softVideo = small
       val p = ensure()
       if (!watching) { watching = true; main.postDelayed(watchdog, 2000) }
       val configs = ArrayList<MediaItem.SubtitleConfiguration>()
