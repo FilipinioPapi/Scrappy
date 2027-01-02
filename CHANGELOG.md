@@ -7,6 +7,10 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 64 · Jan 2
+**Fixes**
+- Audiobooks: the page is no longer pushed way down with a big empty gap at the top. The side menu stays in place again and Continue listening sits right under the top bar (a slip from the smooth side-menu highlight in Preview 62)
+
 ### Preview 63 · Jan 2
 **Fixes**
 - The "Update ready" box no longer runs off the bottom of the window when the update notes are long. The notes scroll inside the box, so Later and Restart now are always on screen and clickable, even in a small window
