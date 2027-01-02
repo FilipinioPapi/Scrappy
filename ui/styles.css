@@ -3118,7 +3118,11 @@ a.rq-link { color: var(--text); font-weight: 600; }
 .upd-card { position: absolute; right: 0; top: 52px; z-index: 60; width: 340px; padding: 18px 18px 16px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.6); transform-origin: top right; animation: dropOpen .32s var(--spring); }
 .upd-card[hidden] { display: none; }
 .upd-t { font-size: 18px; font-weight: 800; margin: 4px 0 2px; }
+.upd-card:not([hidden]) { display: flex; flex-direction: column; max-height: calc(100vh - 84px); }
+.upd-card > * { flex: none; }
 .upd-card ul { margin: 12px 0 4px; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+/* Long notes scroll inside the card so Later / Restart now always stay on screen. */
+.upd-card > ul { flex: 0 1 auto; min-height: 48px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; }
 .upd-card li { margin: 3px 0; }
 .upd-wait { margin-top: 10px; font-size: 12.5px; color: #F2B544; }
 .upd-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
