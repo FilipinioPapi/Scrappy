@@ -1,0 +1,194 @@
+/* =====================================================================
+   Modern look (approved mocks ModernHome / ModernTitle / ModernMotion, Jan 2027).
+   Loaded after styles.css. Same layout as before; calmer surfaces and one set
+   of motion: everything glides and settles, nothing overshoots.
+   Only transform and opacity move, and every animation ends (weak PCs).
+   The Reduce motion switch (html.calm) still turns all of it down.
+   ===================================================================== */
+:root {
+  --glide: cubic-bezier(.22,1,.36,1);   /* the one easing for moves */
+  --soft: cubic-bezier(.4,0,.2,1);      /* cross-fades */
+  --btn-h: 44px;                        /* every main button and round-square icon button */
+}
+
+/* ---------- One motion set: the old overshooting keyframes, redefined without the bounce ----------
+   Later @keyframes with the same name win, so every place that used them glides now. */
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes springOpen { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes dropOpen { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes tick { from { transform: scale(.9); } to { transform: none; } }
+@keyframes viewIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.menu { animation-duration: .3s; animation-timing-function: var(--glide); }
+.toast { animation: riseIn .4s var(--glide); }
+
+/* New page: rises softly, the first few blocks one after another. */
+#view.entering .mmain > * { animation: viewIn .5s var(--glide) both; }
+#view.entering .mmain > :nth-child(2) { animation-delay: .05s; }
+#view.entering .mmain > :nth-child(3) { animation-delay: .1s; }
+#view.entering .mmain > :nth-child(n+4) { animation-delay: .14s; }
+#view.entering .tvmain > [data-row]:nth-child(2), #view.entering .tvmain > [data-row]:nth-child(3) { animation-delay: .06s; }
+
+/* ---------- Buttons: one size and shape on Movies & TV ---------- */
+.btn { height: var(--btn-h); padding: 0 20px; }
+.btn.big { height: var(--btn-h); padding: 0 22px; font-size: 15px; font-weight: 700; }
+.icon-toggle { width: var(--btn-h); height: var(--btn-h); }
+.back-btn { width: 40px; height: 40px; }
+select.pick { height: 40px; }
+.btn, .icon-btn, .back-btn, .icon-toggle, .season-tab, .hedit {
+  transition: background .3s var(--glide), color .3s var(--glide), transform .35s var(--glide), box-shadow .35s var(--glide);
+}
+.btn:hover, .icon-toggle:hover, .back-btn:hover { transform: scale(1.04); }
+.btn:not(.secondary):hover { transform: scale(1.04); box-shadow: 0 8px 24px rgba(236,40,46,.4) !important; }
+.btn:active, .icon-toggle:active, .back-btn:active, .btn:not(.secondary):active { transform: scale(.96); transition-duration: .12s; }
+.btn.secondary { background: rgba(255,255,255,.12); }
+.btn.secondary:hover, .icon-toggle:not(.on):hover { background: rgba(255,255,255,.2); }
+.back-btn:hover { transform: translateX(-2px); }
+/* Favorite heart: fills with a soft grow instead of a wobble. */
+.icon-toggle svg { transition: transform .45s var(--glide); }
+.icon-toggle.on svg { animation: none; }
+
+/* Badges on the title page: soft filled chips, no red outlines. */
+.tag, .tag.q { height: 22px; padding: 0 8px; border: 0 !important; border-radius: 6px; background: rgba(255,255,255,.12) !important; color: var(--text); font-weight: 700; letter-spacing: .3px; }
+.meta .rating { border: 0; border-radius: 6px; padding: 1px 7px; background: rgba(255,255,255,.12); color: var(--text); }
+/* Breadcrumb: plain quiet text, no underlines. */
+.crumbs a { text-decoration: none; color: var(--muted); transition: color .2s; }
+.crumbs a:hover { color: #fff; }
+
+/* ---------- Posters ---------- */
+.card .art { border: 0 !important; box-shadow: 0 0 0 1px rgba(255,255,255,.06); transition: transform .5s var(--glide), box-shadow .5s var(--glide); }
+.card:hover .art, .card:focus-visible .art { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 20px 40px rgba(0,0,0,.6); border-color: transparent; }
+.card:active .art { transform: scale(1.02); transition-duration: .12s; }
+.card:hover .art img { transform: none; }
+.card .art img { transition: opacity .5s var(--soft); }
+.card .title, .card .subtitle { transition: color .25s, opacity .35s; }
+/* The rest of the row steps back so the one you point at stands out. */
+.card { transition: opacity .35s var(--soft); }
+.row:has(> .card:hover) > .card:not(:hover) { opacity: .55; }
+.play-over { background: rgba(0,0,0,.22) !important; transition: opacity .3s var(--soft) !important; }
+.play-over span { transform: scale(.85); transition: transform .4s var(--glide), background .2s !important; }
+.progress { left: 10px; right: 10px; bottom: 9px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.22); overflow: hidden; }
+.progress i { border-radius: 4px; }
+.badge { box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+/* Cast: rounded squares, no boxes. */
+.row .card.person { width: 132px; }
+.card.person .art { aspect-ratio: 1 / 1; border-radius: 16px; }
+/* Movies & TV rows: no bar under them; the arrows on hover scroll them. */
+.tvmain .hbar { display: none; }
+.tvmain .row-wrap .row-arrow { height: calc(100% - 46px); }
+/* Row arrows: a soft rounded square instead of a bare chevron. */
+.row-arrow svg { width: 40px; height: 40px; padding: 9px; box-sizing: border-box; border-radius: 10px; background: rgba(30,20,21,.9); box-shadow: 0 8px 20px rgba(0,0,0,.5); filter: none; transition: transform .35s var(--glide), background .25s; }
+.row-arrow.l:hover svg, .row-arrow.r:hover svg { transform: scale(1.08); background: rgba(44,30,31,.95); }
+
+/* ---------- Home banner ---------- */
+/* Runs up under the top bar and melts into the page (the bar is see-through until you scroll). */
+body.hero-under .tvmain .hero { margin-top: -80px; height: min(calc(62vh + 80px), 640px); min-height: 460px; }
+.hero-slide { transition: opacity 1s var(--soft); }
+.hero-slide.out { opacity: 0; pointer-events: none; z-index: 0; }
+.hero-slide.in { z-index: 1; }
+/* The old slide's words leave quickly so two titles never sit on top of each other. */
+.hero-slide.out .hero-text { opacity: 0; transition: opacity .25s var(--soft); }
+/* Off screen (scrolled down) or in the background: the banner rests. */
+.hero.asleep *, html.blurred .hero-bg img { animation-play-state: paused !important; }
+/* Slow drift: one long, gentle zoom per slide (ends; no endless animation). */
+.hero-bg img { animation: heroDrift 11s linear both; transform-origin: 60% 40%; will-change: transform; }
+.hero-bg img.wait { animation: none !important; }
+@keyframes heroDrift { from { transform: scale(1); } to { transform: scale(1.07); } }
+.hero-bg::after { inset: -1px 0 -3px; background: linear-gradient(90deg, var(--bg) 0%, rgba(18,12,12,.78) 30%, rgba(18,12,12,.12) 62%, rgba(18,12,12,0) 100%), linear-gradient(rgba(18,12,12,.35) 0%, rgba(18,12,12,0) 22%, rgba(18,12,12,0) 50%, var(--bg) 96%); }
+/* Text fades up line by line instead of sliding in from the side. */
+.hero-slide .hero-text, .hero-slide.fwd .hero-text, .hero-slide.back .hero-text { animation: none; }
+.hero-text > * { animation: heroUp .6s var(--glide) both; }
+.hero-text > :nth-child(1) { animation-delay: .3s; }
+.hero-text > :nth-child(2) { animation-delay: .38s; }
+.hero-text > :nth-child(3) { animation-delay: .46s; }
+.hero-text > :nth-child(4) { animation-delay: .52s; }
+.hero-text > :nth-child(5) { animation-delay: .58s; }
+.hero-text > :nth-child(6) { animation-delay: .66s; }
+@keyframes heroUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+#view.quiet .hero-slide .hero-text > * { animation: heroUp .6s var(--glide) both !important; }
+#view.quiet .hero-slide .hero-bg img:not(.wait) { animation: heroDrift 11s linear both !important; }
+#view.quiet .hero-slide.fwd .hero-text, #view.quiet .hero-slide.back .hero-text { animation: none !important; }
+/* The first slide on a freshly opened page waits for the page itself, then drifts. */
+.hero-why { background: rgba(255,255,255,.1); border: 0; }
+/* The film's own logo when Emby has one. */
+.hero-title.logo { margin: 14px 0 6px; line-height: 0; }
+.hero-title.logo img { max-width: min(460px, 100%); max-height: 150px; width: auto; height: auto; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 4px 24px rgba(0,0,0,.55)); }
+.hero-meta { color: #E3D0D1; }
+/* Arrows: hidden until the mouse is over the banner, then a soft rounded square. */
+.hero-arrow { width: 72px; opacity: 0; background: none !important; transition: opacity .35s var(--soft); }
+.hero:hover .hero-arrow { opacity: 1; }
+.hero-arrow svg { width: 44px; height: 44px; padding: 10px; box-sizing: border-box; border-radius: 10px; background: rgba(18,12,12,.55); filter: none; transition: transform .35s var(--glide), background .25s; }
+.hero-arrow.l:hover svg, .hero-arrow.r:hover svg { transform: scale(1.08); background: rgba(18,12,12,.8); }
+.hero-arrow:active svg { transform: scale(.94); }
+/* Dots: short bars at the bottom right; the current one fills while it waits. */
+.hero-dots { left: auto; right: calc(var(--gutter) + 20px); bottom: 34px; gap: 7px; align-items: center; }
+.hero-dot { position: relative; overflow: hidden; width: 24px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.25); transition: width .5s var(--glide), background .3s; }
+.hero-dot:hover { background: rgba(255,255,255,.45); }
+.hero-dot.on { width: 46px; background: rgba(255,255,255,.25); }
+.hero-dot i { position: absolute; inset: 0; border-radius: 4px; background: #fff; transform: scaleX(0); transform-origin: left; }
+.hero-dot.on i { animation: heroFill var(--hero-wait, 8s) linear forwards; }
+.hero:hover .hero-dot.on i, html.blurred .hero-dot.on i, html.minimized .hero-dot.on i { animation-play-state: paused; }
+@keyframes heroFill { to { transform: scaleX(1); } }
+#view.quiet .hero-dot.on i { animation: heroFill var(--hero-wait, 8s) linear forwards !important; }
+html.calm .hero-dot.on i, html.calm #view.quiet .hero-dot.on i { animation: none !important; transform: scaleX(1); }
+html.calm .hero-bg img { animation: none !important; }
+
+/* Top bar over the banner: see-through at the top of Home, solid once you scroll. */
+#topbar::before { content: ""; position: absolute; inset: 0 0 -1px 0; z-index: -1; background: var(--topbar); box-shadow: 0 1px 0 rgba(58,37,38,.6); opacity: 1; transition: opacity .45s var(--soft); pointer-events: none; }
+#topbar { background: linear-gradient(rgba(10,6,6,.82), rgba(10,6,6,0)) no-repeat border-box; box-shadow: none; isolation: isolate; }
+body.hero-under.hero-top #topbar::before { opacity: 0; }
+
+/* ---------- Title page ---------- */
+/* The backdrop at full brightness, darkened only where the words sit. */
+.backdrop img.loaded { opacity: 1; }
+.backdrop img { transition: opacity .7s var(--soft), transform 1.4s var(--glide); transform: scale(1.06); }
+.backdrop::after {
+  background: linear-gradient(to bottom, rgba(18,12,12,.15) 0%, rgba(18,12,12,0) 25%, rgba(18,12,12,.55) 66%, var(--bg) 100%),
+              linear-gradient(90deg, rgba(18,12,12,.35) 0%, rgba(18,12,12,.7) 30%, rgba(18,12,12,.35) 62%, rgba(18,12,12,.1) 100%);
+}
+.detail-info { text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+.detail-info .btn, .detail-info .icon-toggle, .detail-info select { text-shadow: none; }
+.detail-poster .art { border: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.6); animation: riseIn .6s var(--glide) both; }
+.detail-poster.flying .art { animation: none; visibility: hidden; }
+.detail-poster.flown .art { animation: none; }
+#view.entering .tvmain > .detail.fly { animation: none; }
+/* The details arrive one line after another. */
+.detail-info > * { animation: riseIn .55s var(--glide) both; }
+.detail-info > :nth-child(1) { animation-delay: .12s; }
+.detail-info > :nth-child(2) { animation-delay: .18s; }
+.detail-info > :nth-child(3) { animation-delay: .24s; }
+.detail-info > :nth-child(4) { animation-delay: .3s; }
+.detail-info > :nth-child(5) { animation-delay: .36s; }
+.detail-info > :nth-child(6) { animation-delay: .42s; }
+.detail-info > :nth-child(n+7) { animation-delay: .48s; }
+#view.quiet .detail-info > *, #view.quiet .detail-poster .art { animation: none !important; }
+.resume-bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.18); }
+/* The flying poster (flyposter.js): a copy that glides from the poster you clicked into place. */
+.fly-poster { position: fixed; left: 0; top: 0; z-index: 30; margin: 0; overflow: hidden; border-radius: 14px; pointer-events: none; transform-origin: 0 0; will-change: transform;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.6); transition: transform .62s var(--glide), border-radius .62s var(--glide), opacity .3s var(--soft); }
+.fly-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fly-poster.done { opacity: 0; }
+
+/* ---------- Episodes and seasons ---------- */
+.episode { animation: rowIn .5s var(--glide) both; }
+.episode:hover { transform: none; }
+/* Switching seasons: the list slides in from the side you're heading towards. */
+#view.quiet .live .episode { animation: rowIn .45s var(--glide) both !important; }
+.episodes.live.from-r .episode, #view.quiet .episodes.live.from-r .episode { animation: fromR .5s var(--glide) both !important; }
+.episodes.live.from-l .episode, #view.quiet .episodes.live.from-l .episode { animation: fromL .5s var(--glide) both !important; }
+@keyframes fromR { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: none; } }
+@keyframes fromL { from { opacity: 0; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Side menu: the highlight glides to the page you picked ---------- */
+.mnav-host { position: relative; }
+.mnav-pill { position: absolute; left: 0; right: 0; top: 0; height: 42px; border-radius: 10px; background: rgba(255,255,255,.08); pointer-events: none; opacity: 0; z-index: 0; }
+.mnav-pill.ready { transition: transform .45s var(--glide), height .45s var(--glide), opacity .3s var(--soft); }
+.mnav-host > .mnav { position: relative; z-index: 1; }
+.mnav-host.has-pill > .mnav.on { background: transparent; }
+.mnav { transition: background .25s var(--soft), color .25s var(--soft), padding .35s var(--glide); }
+
+/* ---------- Reduce motion ---------- */
+html.calm .card:hover .art, html.calm .btn:hover, html.calm .icon-toggle:hover { transform: none; }
+html.calm .row:has(> .card:hover) > .card:not(:hover) { opacity: 1; }
+html.calm .fly-poster { display: none; }

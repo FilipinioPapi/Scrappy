@@ -39,7 +39,27 @@ export function wireSize(shell) {
   });
 }
 /** Light up the page you're on. */
-export const markNav = (root, p) => root.querySelectorAll('.mnav[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
+export const markNav = (root, p) => {
+  root.querySelectorAll('.mnav[data-p]').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
+  glideNav(root);
+};
+// One soft highlight behind the side menu's links that glides to the page you picked.
+// Only transform, height and opacity change, and only when the page changes.
+function glideNav(root) {
+  const hosts = new Set([...root.querySelectorAll('.mnav[data-p]')].map((a) => a.parentElement));
+  hosts.forEach((host) => {
+    host.classList.add('mnav-host', 'has-pill');
+    let pill = host.querySelector(':scope > .mnav-pill');
+    const fresh = !pill;
+    if (fresh) { pill = document.createElement('i'); pill.className = 'mnav-pill'; pill.setAttribute('aria-hidden', 'true'); host.prepend(pill); }
+    const on = host.querySelector(':scope > .mnav.on');
+    if (!on) { pill.style.opacity = '0'; return; }
+    pill.style.transform = `translateY(${on.offsetTop}px)`;
+    pill.style.height = on.offsetHeight + 'px';
+    pill.style.opacity = '1';
+    if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => pill.classList.add('ready')));
+  });
+}
 
 // ---------- Your Library ----------
 // entry: { k, kind, t, sub, img, shape: ''|'round'|'poster'|'stack', href, prog (0-1) }

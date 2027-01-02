@@ -163,7 +163,15 @@ scrollCover.addEventListener('click', (e) => {
   const { clientX, clientY, button, ctrlKey, shiftKey, metaKey, altKey } = e;
   document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY, button, ctrlKey, shiftKey, metaKey, altKey }));
 });
+// Home banner: the top bar stays see-through while you're at the very top (modern.css).
+const heroTop = () => { const on = window.scrollY < 40; if (document.body.classList.contains('hero-top') !== on) document.body.classList.toggle('hero-top', on); };
+heroTop();
+// The banner's timer pauses while Scrappy is in the background.
+if (!document.hasFocus()) document.documentElement.classList.add('blurred');
+window.addEventListener('blur', () => document.documentElement.classList.add('blurred'));
+window.addEventListener('focus', () => document.documentElement.classList.remove('blurred'));
 window.addEventListener('scroll', () => {
+  heroTop();
   if (scrollKey) SCROLL.set(scrollKey, window.scrollY);
   if (!scrollIdle) scrollCover.hidden = false; else clearTimeout(scrollIdle);
   scrollIdle = setTimeout(() => { scrollIdle = 0; scrollCover.hidden = true; }, 140);
