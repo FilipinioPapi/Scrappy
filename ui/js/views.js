@@ -4,6 +4,7 @@ import { pref } from './prefs.js';
 import { homeRows, rowOff, cachedRow, lowPriority } from './homeedit.js';
 import { genreLook } from './gtiles.js';
 import { noteCollection } from './tvside.js';
+import { flyIn } from './flyposter.js';
 const plural = (n, w) => `${Number(n).toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 const NOUN = { movies: 'movie', tvshows: 'show', boxsets: 'collection', homevideos: 'video', musicvideos: 'video' };
 
@@ -277,6 +278,9 @@ export async function homeView(root, ctx) {
       { id: 'unseen', label: "Your top genre you haven't seen", smart: true }, { id: 'again', label: 'Watch again', smart: true },
       { id: 'genres', label: 'Browse by genre' },
     ], 'Movies & TV');
+    syncHeroUnder(root);
+    if (!root._heroSync) { root._heroSync = true; root.addEventListener('scrappy:rows-ordered', () => { if (location.hash.split('/')[1] === 'home' || !location.hash) syncHeroUnder(root); }); }
+    ctx.onLeave(() => document.body.classList.remove('hero-under'));
     loadRows(root, ctx, views);
   }, ctx.alive).catch((e) => ctx.fail(e));
 }
@@ -637,7 +641,7 @@ async function buildHero(root, ctx) {
   const slot = root.querySelector('[data-row=hero]');
   if (!slot) return;
   const my = ++heroGen;
-  if (heroMode() === 'off') { clearInterval(heroTimer); slot.innerHTML = ''; slot._hero = null; heroReady(); return; }
+  if (heroMode() === 'off') { clearInterval(heroTimer); slot.innerHTML = ''; slot._hero = null; syncHeroUnder(root); heroReady(); return; }
   // Show last time's first slide straight away; the rest are fetched fresh.
   if (!slot._hero) {
     try {
@@ -652,6 +656,7 @@ async function buildHero(root, ctx) {
     console.error('banner', e);
   }
   if (my === heroGen && slot.querySelector('.hero-wait')) slot.innerHTML = '';
+  syncHeroUnder(root);
   heroReady();
 }
 
@@ -739,6 +744,19 @@ async function showHeroPicks(slot, ctx, my, picks, isNew) {
 const CHEVRON_L = '<svg viewBox="0 0 28 56" aria-hidden="true"><path d="M22 4 6 28l16 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEVRON_R = '<svg viewBox="0 0 28 56" aria-hidden="true"><path d="M6 4l16 24L6 52" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+// The film's or show's own logo from Emby, when it has one (shown instead of the plain title).
+function heroLogo(it, ser) {
+  const src = ser || (it.Type === 'Episode' ? null : it);
+  return src?.ImageTags?.Logo ? img(src.Id, 'Logo', src.ImageTags.Logo, 700) : null;
+}
+// Home follows the banner up under the see-through top bar only when the banner is the first row.
+export function syncHeroUnder(root) {
+  if (!root?.isConnected) { document.body.classList.remove('hero-under'); return; }
+  const first = [...root.children].find((el) => el.dataset.hrow && !el.classList.contains('hrow-off'));
+  document.body.classList.toggle('hero-under', first?.dataset.hrow === 'hero' && !!first.querySelector('.hero'));
+}
+const HERO_WAIT = 8; // seconds on each slide; the current dot fills over this time
+
 function renderHero(slot, ctx, picks, seriesInfo) {
   let i = 0;
   const slide = (p) => {
@@ -755,11 +773,17 @@ function renderHero(slot, ctx, picks, seriesInfo) {
       ? `<button class="btn big" data-play-series="${esc(it.Id)}">${PLAY_ICON} <span class="lbl">Play</span></button>`
       : ud.Played ? `<button class="btn big" data-play="${esc(it.Id)}" data-from-start="1">${PLAY_ICON} Play again</button>`
       : `<button class="btn big" data-play="${esc(it.Id)}">${PLAY_ICON} ${resumable ? 'Resume' : 'Play'}</button>`;
+    const logo = heroLogo(it, ser);
+    const textTitle = `<h1 class="hero-title">${esc(title)}</h1>`;
+    // If the logo fails to load, the plain title takes its place.
+    const titleHtml = logo
+      ? `<h1 class="hero-title logo"><img src="${esc(logo)}" alt="${esc(title)}" onerror="this.parentNode.outerHTML='${esc(textTitle).replace(/'/g, '&#39;')}'"></h1>`
+      : textTitle;
     return `
       <div class="hero-bg"><img src="${esc(p.url)}" alt=""></div>
       <div class="hero-text">
         <div class="hero-kicker"><i></i>${esc(p.kicker)}</div>
-        <h1 class="hero-title">${esc(title)}</h1>
+        ${titleHtml}
         <div class="hero-meta">${esc(meta)}</div>
         <div class="hero-why">${esc(p.why)}</div>
         <p class="hero-overview">${esc(overview)}</p>
@@ -770,11 +794,12 @@ function renderHero(slot, ctx, picks, seriesInfo) {
       </div>`;
   };
   slot.innerHTML = `
-    <section class="hero">
-      <div class="hero-slide fwd">${slide(picks[0])}</div>
+    <section class="hero" style="--hero-wait:${HERO_WAIT}s">
+      <div class="hero-slide in">${slide(picks[0])}</div>
       <div class="hero-nav"></div>
     </section>`;
-  const box = slot.querySelector('.hero-slide');
+  let box = slot.querySelector('.hero-slide');
+  const heroEl = slot.querySelector('.hero');
   const nav = slot.querySelector('.hero-nav');
   // Fade the picture in only once it has loaded, so it never pops in.
   const softImg = () => {
@@ -782,47 +807,63 @@ function renderHero(slot, ctx, picks, seriesInfo) {
     if (im && !im.complete) { im.classList.add('wait'); im.addEventListener('load', () => im.classList.remove('wait'), { once: true }); im.addEventListener('error', () => im.classList.remove('wait'), { once: true }); }
   };
   softImg();
+  const calm = () => document.documentElement.classList.contains('calm');
+  // The current dot fills up over HERO_WAIT seconds; when it is full the next slide shows.
+  // The fill pauses by itself while the mouse is over the banner or the window is in the background.
   const drawNav = () => {
     const many = picks.length > 1;
     nav.innerHTML = many
       ? `<button class="hero-arrow l" aria-label="Previous">${CHEVRON_L}</button><button class="hero-arrow r" aria-label="Next">${CHEVRON_R}</button>
-         <div class="hero-dots">${picks.map((_, n) => `<button class="hero-dot ${n === i ? 'on' : ''}" data-n="${n}" aria-label="Show item ${n + 1}"></button>`).join('')}</div>`
+         <div class="hero-dots">${picks.map((_, n) => `<button class="hero-dot ${n === i ? 'on' : ''}" data-n="${n}" aria-label="Show item ${n + 1}"><i></i></button>`).join('')}</div>`
       : '';
-    nav.querySelectorAll('.hero-dot').forEach((d) => d.addEventListener('click', () => { const n = Number(d.dataset.n); show(n, n >= i ? 'fwd' : 'back'); restart(); }));
-    nav.querySelector('.hero-arrow.l')?.addEventListener('click', () => { show(i - 1, 'back'); restart(); });
-    nav.querySelector('.hero-arrow.r')?.addEventListener('click', () => { show(i + 1, 'fwd'); restart(); });
+    nav.querySelectorAll('.hero-dot').forEach((d) => d.addEventListener('click', () => { const n = Number(d.dataset.n); if (n !== i) show(n, n >= i ? 'fwd' : 'back'); }));
+    nav.querySelector('.hero-arrow.l')?.addEventListener('click', () => show(i - 1, 'back'));
+    nav.querySelector('.hero-arrow.r')?.addEventListener('click', () => show(i + 1, 'fwd'));
   };
+  nav.addEventListener('animationend', (e) => {
+    if (e.animationName !== 'heroFill' || !e.target.closest('.hero-dot.on')) return;
+    if (!ctx.alive() || calm() || document.hidden) return;
+    show(i + 1);
+  });
   // Shows: the Play button says which episode it will start.
   const fillSeriesLabel = () => {
     const b = box.querySelector('[data-play-series]');
     if (!b) return;
     const id = b.dataset.playSeries;
-    seriesTarget(id).then((t) => { const l = box.querySelector(`[data-play-series="${CSS.escape(id)}"] .lbl`); if (l) l.textContent = seriesPlayLabel(t); });
+    const at = box;
+    seriesTarget(id).then((t) => { const l = at.querySelector(`[data-play-series="${CSS.escape(id)}"] .lbl`); if (l) l.textContent = seriesPlayLabel(t); });
   };
+  // Cross-fade: the new slide fades in over the old one, which then goes away.
   const show = (n, dir = 'fwd') => {
     i = (n + picks.length) % picks.length;
-    box.classList.remove('fwd', 'back');
-    void box.offsetWidth;
-    box.innerHTML = slide(picks[i]);
-    box.classList.add(dir);
+    const old = box;
+    const next = document.createElement('div');
+    next.className = 'hero-slide in ' + dir;
+    next.innerHTML = slide(picks[i]);
+    next.style.opacity = '0';
+    heroEl.insertBefore(next, nav);
+    box = next;
     softImg();
+    void next.offsetWidth;
+    next.style.opacity = '';
+    old.classList.remove('in');
+    old.classList.add('out');
+    setTimeout(() => old.remove(), 1100);
     slot.querySelectorAll('.hero-dot').forEach((d, k) => d.classList.toggle('on', k === i));
     fillSeriesLabel();
   };
   fillSeriesLabel();
-  let paused = false;
-  const el = slot.querySelector('.hero');
-  el.addEventListener('mouseenter', () => (paused = true));
-  el.addEventListener('mouseleave', () => (paused = false));
-  const restart = () => {
-    clearInterval(heroTimer);
-    if (picks.length > 1) heroTimer = setInterval(() => { if (!ctx.alive()) { clearInterval(heroTimer); return; } if (!paused && !document.hidden && document.hasFocus() && !document.documentElement.classList.contains('calm')) show(i + 1); }, 8000);
-  };
   drawNav();
-  restart();
-  ctx.onLeave(() => clearInterval(heroTimer));
+  syncHeroUnder(slot.parentElement);
+  // Scrolled out of sight: pause the slow zoom and the timer until it's back.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(([e]) => heroEl.classList.toggle('asleep', !e.isIntersecting), { threshold: 0.15 });
+    io.observe(heroEl);
+    ctx.onLeave(() => io.disconnect());
+  }
+  ctx.onLeave(() => { clearInterval(heroTimer); document.body.classList.remove('hero-under'); });
   return {
-    el,
+    el: heroEl,
     // Swap in a fresh set of slides without touching the one on screen.
     update(newCtx, fresh, info) {
       ctx = newCtx;
@@ -835,8 +876,8 @@ function renderHero(slot, ctx, picks, seriesInfo) {
       picks = [same || cur, ...fresh.filter((p) => key(p) !== key(cur))].slice(0, HERO_SLIDES);
       i = 0;
       drawNav();
-      restart();
-      ctx.onLeave(() => clearInterval(heroTimer));
+      syncHeroUnder(slot.parentElement);
+      ctx.onLeave(() => { clearInterval(heroTimer); document.body.classList.remove('hero-under'); });
     },
   };
 }
@@ -1307,6 +1348,7 @@ function renderItem(root, ctx, it, seasonId = '') {
       <div id="similar"></div>
     </div>`;
 
+  flyIn(root.querySelector('.detail-poster'), root.querySelector('.detail'));
   root.querySelector('#backBtn').addEventListener('click', () => {
     if (history.length > 1) history.back(); else location.hash = '#/home';
   });
@@ -1415,6 +1457,11 @@ async function renderSeasonBrowser(el, ctx, seriesId, wantSeasonId, currentEpId,
     setCrumb(seasonName(selected), false);
     el.querySelectorAll('.season-tab').forEach((b) => b.addEventListener('click', () => {
       if (b.dataset.season === selected) return;
+      // The new season's episodes slide in from the side you're heading towards.
+      const tabsAll = [...el.querySelectorAll('.season-tab')];
+      const from = tabsAll.findIndex((t) => t.dataset.season === selected), to = tabsAll.indexOf(b);
+      list.classList.remove('from-l', 'from-r');
+      if (from >= 0) list.classList.add(to > from ? 'from-r' : 'from-l');
       selected = b.dataset.season;
       el.querySelectorAll('.season-tab').forEach((t) => t.classList.toggle('active', t === b));
       b.classList.add('live');

@@ -31,6 +31,7 @@ function apply(box, tab, rows) {
     box.insertBefore(el, tail);
     el.classList.toggle('hrow-off', off.has(id));
   }
+  box.dispatchEvent(new CustomEvent('scrappy:rows-ordered', { bubbles: true }));
 }
 
 /** Order and hide the rows in `box`, and add the Edit home button under them.

@@ -7,6 +7,24 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 62 · Jan 2
+**Movies & TV: a fresher, smoother look (same layout)**
+- The home banner now runs up under the top bar and fades into the page. The top bar turns solid as soon as you scroll
+- Banner slides cross-fade into each other, the picture drifts slowly, and the words fade up one line at a time. Films and shows with a logo on Emby show that logo instead of plain text
+- The banner dots are short bars in the bottom right, and the current one fills up until the next slide. It pauses while your mouse is over the banner, while Scrappy is in the background, or once you scroll down. The arrows only show when your mouse is over the banner
+- Posters grow softly when you point at them, with no red box, and the rest of the row dims so your pick stands out. Rows have no scroll bar under them any more: the arrows at the sides scroll them
+- Opening a movie or show from its poster: the poster glides from where you clicked into its place on the title page
+- Title page: the backdrop is at full brightness, the details arrive one line after another, the 4K / 5.1 / rating badges are soft grey chips instead of red outlines, and the links at the top are no longer underlined
+- Every main button on the title page and banner is now the same size and shape. Cast photos are rounded squares
+- Switching seasons slides the episode list in from the side you're heading towards
+
+**Whole app**
+- Smooth, not bouncy: pages, menus, pop-ups and lists glide into place and settle instead of overshooting and wobbling
+- The side menu's highlight glides to the page you picked
+- Settings › Look & feel › Reduce motion still turns all of this down (and stops the banner from moving by itself)
+
+<sub>includes: Modern look</sub>
+
 ### Preview 61 · Dec 26
 **Watch parties**
 - Fixed: in a watch party the picture stayed black while the sound played. Scrappy waited for the player to say its picture was ready, but the player only says that once per session, so it never came if you had already watched anything. Scrappy now asks the player directly
