@@ -7,6 +7,10 @@ Newest first. Each app has its own section. Every test build gets an entry befor
 
 ## 🖥️ PC app
 
+### Preview 63 · Jan 2
+**Fixes**
+- The "Update ready" box no longer runs off the bottom of the window when the update notes are long. The notes scroll inside the box, so Later and Restart now are always on screen and clickable, even in a small window
+
 ### Preview 62 · Jan 2
 **Movies & TV: a fresher, smoother look (same layout)**
 - The home banner now runs up under the top bar and fades into the page. The top bar turns solid as soon as you scroll
